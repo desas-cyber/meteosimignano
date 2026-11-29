@@ -1,7 +1,7 @@
 <?php
 /**
  * PREVISIONE D'INSIEME METEO SIMIGNANO - previsione_display.php
- * Versione 1.9 - 2026-11-15
+ * Versione 1.10 - 2026-11-16
  * Storico:
  *   1.0  2026-10-24  Prima versione: header + immagine principale come stat_display.php, un solo blocco
  *                    con l'iframe di https://test.meteosimignano.it/previsione_ensemble.php largo fino a 1200 px;
@@ -15,6 +15,7 @@
  *   1.7  2026-10-27  "Schermo intero" passa ?torna= con l'indirizzo di questa pagina (funziona anche nel sito di prova)
  *   1.8  2026-11-15  Pulsante rinominato "Versione semplice 96h"
  *   1.9  2026-11-15  Pulsante "Mappe Italia" (mappa_italia.php sul server di casa) accanto agli altri
+ *   1.10 2026-11-16  "Mappe Italia" passa ?torna= come "Schermo intero": "Esci dalle mappe" torna a questa pagina
  *
  * Struttura analoga a stat_display.php (stesso header, menu, immagine principale e spinner),
  * senza le tabelle statistiche.
@@ -30,6 +31,8 @@ if (!isset($mainImageDate)) {
 $ENS_URL     = 'https://test.meteosimignano.it/previsione_ensemble.php';   // versione pubblica (predefinita): senza i link interni
 $ENS_ORIGINE = 'https://test.meteosimignano.it';
 $MAPPE_URL   = 'https://test.meteosimignano.it/mappa_italia.php';      // mappe dell'Italia (pulsante Mappe Italia)
+// indirizzo di questa pagina, passato con ?torna= a schermo intero e mappe: i loro pulsanti di uscita tornano qui
+$TORNA = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . strtok($_SERVER['REQUEST_URI'], '?');
 ?>
 <!DOCTYPE html>
 <html lang="it">
@@ -320,7 +323,7 @@ $MAPPE_URL   = 'https://test.meteosimignano.it/mappa_italia.php';      // mappe 
             <h2 class="stat-section-title">Previsione Ensemble ECMWF (51 membri)</h2>
             <div style="display:flex; gap:6px;">
                 <a href="previsione_display_sempl.php" class="stat-section-cta">Versione semplice 96h</a>
-                <a href="<?php echo htmlspecialchars($MAPPE_URL); ?>" class="stat-section-cta">Mappe Italia</a>
+                <a href="<?php echo htmlspecialchars($MAPPE_URL . '?torna=' . rawurlencode($TORNA)); ?>" class="stat-section-cta">Mappe Italia</a>
                 <a href="<?php echo htmlspecialchars($ENS_URL . '?torna=' . rawurlencode((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . strtok($_SERVER['REQUEST_URI'], '?'))); ?>" class="stat-section-cta">&#8599;&nbsp;Schermo intero</a>
             </div>
         </div>
