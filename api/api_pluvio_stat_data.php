@@ -2,6 +2,11 @@
 /**
  * ============================================================================
  * STATISTICHE PLUVIOMETRICHE - DATA LAYER  api/api_pluvio_stat_data.php
+ * Versione 1.1 - 01/12/2026
+ *   1.1 (01/12/2026) Nuova pluvioDataLimiti(): prima e ultima data valide per
+ *       il selettore "giorno di riferimento" di grafico_pluvio_display.php.
+ *       getPluvioStatData() accettava gia' $data_rif: nessuna modifica al
+ *       calcolo ne' al formato del payload (cache invariata).
  * ============================================================================
  *
  * RESPONSABILITA':
@@ -393,6 +398,35 @@ function pluvioEtichettaClima(array $serie, string $periodo): array {
         'n'           => count($anni),
         'label'       => $pri . "\u{2013}" . $ult,
     ];
+}
+
+
+/**
+ * Limiti del giorno di riferimento selezionabile.
+ *   min: prima data con dettaglio giornaliero affidabile (flag = 1): prima di
+ *        allora i valori correnti, che usano PLUVIO_FILTRO_EXTRA, sarebbero
+ *        vuoti. Mai prima del 1 gennaio di PLUVIO_ANNO_MIN.
+ *   max: oggi (get_now, rispetta l'ambiente test).
+ * Query su indice, nessuna cache necessaria.
+ *
+ * @return array ['min' => 'Y-m-d', 'max' => 'Y-m-d']
+ */
+function pluvioDataLimiti(): array {
+    $max = get_now('Y-m-d');
+    $min = sprintf('%04d-01-01', PLUVIO_ANNO_MIN);
+    $pdo_r = pluvioPdoLettura();
+    if ($pdo_r) {
+        $tab   = table_name(PLUVIO_TABELLA_BASE);
+        $col_d = PLUVIO_COL_DATA;
+        $where = PLUVIO_COL_FLAG_GG !== '' ? 'WHERE ' . PLUVIO_COL_FLAG_GG . ' = 1' : '';
+        try {
+            $d = $pdo_r->query("SELECT MIN($col_d) FROM $tab $where")->fetchColumn();
+            if ($d && $d > $min) $min = substr($d, 0, 10);
+        } catch (PDOException $e) {
+            // in caso di errore resta il limite di configurazione
+        }
+    }
+    return ['min' => $min, 'max' => $max];
 }
 
 

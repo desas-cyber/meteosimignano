@@ -2,7 +2,12 @@
 /**
  * ============================================================================
  * GRAFICO STATISTICHE PLUVIO - grafico_pluvio_display.php
- * Versione 1.2 - 29/11/2026
+ * Versione 1.3 - 01/12/2026
+ *   1.3 (01/12/2026) Pulsante "Data" accanto al toggle: sceglie un giorno nel
+ *       passato e mostra i dati COME SE OGGI FOSSE quel giorno (valori
+ *       attuali fino a quella data, climatologia sugli anni precedenti).
+ *       Parametro GET ?data=YYYY-MM-DD, conservato cambiando modalita';
+ *       "Oggi" (x) torna alla data corrente.
  *   1.2 (29/11/2026) Nuovo layout: la BARRA piena (azzurra mm, verde gg) e' il
  *       valore ATTUALE; mediana = linea rossa piena, media = linea rossa sottile
  *       tratteggiata; baffo p10-p90 piu' scuro (#999). Etichetta = valore attuale.
@@ -30,6 +35,8 @@
  * PARAMETRI GET:
  *   ?modo=parziale  (default) medie calcolate fino al giorno corrente
  *   ?modo=completo  medie sull'intero mese / stagione / anno
+ *   ?data=YYYY-MM-DD giorno di riferimento (default: oggi). Fuori dai limiti
+ *                   di pluvioDataLimiti() o non valido -> ignorato (oggi).
  *
  * Comunicazione con la pagina contenitore via postMessage (action: resize).
  */
@@ -43,7 +50,22 @@ require_once __DIR__ . '/../envelop.php';
 require_once __DIR__ . '/api/api_pluvio_stat_data.php';
 
 $modo = (($_GET['modo'] ?? '') === 'completo') ? 'completo' : 'parziale';
-$response = getPluvioStatData($modo);
+
+// ---- giorno di riferimento (v1.3) ----
+// Accettato solo se e' una data reale nel formato Y-m-d e cade nei limiti;
+// altrimenti si usa oggi. La data odierna e' trattata come "nessuna data".
+$limiti   = pluvioDataLimiti();
+$data_rif = null;
+$data_get = $_GET['data'] ?? '';
+if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $data_get)) {
+    $dt = DateTime::createFromFormat('!Y-m-d', $data_get);
+    if ($dt && $dt->format('Y-m-d') === $data_get
+        && $data_get >= $limiti['min'] && $data_get < $limiti['max']) {
+        $data_rif = $data_get;
+    }
+}
+
+$response = getPluvioStatData($modo, $data_rif);
 
 if (!$response['success']) {
     echo "<div style='font-family:Arial;font-size:13px;color:#c00;padding:10px;'>
@@ -106,6 +128,38 @@ $oggi_disp   = (new DateTime($meta['oggi']))->format('d/m/Y');
             cursor: default;
         }
         .toggle-modo span:not(.attivo):hover { color: #3366cc; }
+
+        /* ---- v1.3: selettore giorno di riferimento ---- */
+        .comandi { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+        .btn-data {
+            position: relative;
+            display: inline-block;
+            font-size: 10px;
+            font-weight: bold;
+            padding: 4px 10px;
+            cursor: pointer;
+            color: black;
+            white-space: nowrap;
+            transition: all 0.2s ease;
+        }
+        .btn-data:hover { color: #3366cc; }
+        /* data passata attiva: stesso aspetto del pulsante selezionato */
+        .data-rif.con-data .btn-data { background: black; color: #fff; }
+        .data-rif.con-data .btn-data:hover { color: #9cf; }
+        .data-rif #btn-oggi { border-left: 2px solid black; }
+        /* input invisibile ma cliccabile, steso su tutto il pulsante */
+        #input-data {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+            border: 0;
+            padding: 0;
+            font-size: 16px;   /* evita lo zoom automatico di iOS al tocco */
+        }
+        @media (min-width: 600px) { .btn-data { font-size: 13px; } }
         .grafici {
             display: flex;
             flex-wrap: wrap;
@@ -175,10 +229,29 @@ $oggi_disp   = (new DateTime($meta['oggi']))->format('d/m/Y');
 <body>
 
 <div class="top-bar">
-    <span class="titolo">Pioggia: <?= $modo === 'parziale' ? 'fino al ' . $oggi_disp : 'periodi interi' ?></span>
-    <div class="toggle-modo">
-        <span id="btn-parziale" class="<?= $modo === 'parziale' ? 'attivo' : '' ?>">Fino ad oggi</span>
-        <span id="btn-completo" class="<?= $modo === 'completo' ? 'attivo' : '' ?>">Periodo intero</span>
+    <span class="titolo">Pioggia: <?= $modo === 'parziale'
+        ? 'fino al ' . $oggi_disp
+        : 'periodi interi' . ($data_rif ? ' (al ' . $oggi_disp . ')' : '') ?></span>
+    <div class="comandi">
+        <div class="toggle-modo">
+            <span id="btn-parziale" class="<?= $modo === 'parziale' ? 'attivo' : '' ?>"><?= $data_rif ? 'Fino al giorno' : 'Fino ad oggi' ?></span>
+            <span id="btn-completo" class="<?= $modo === 'completo' ? 'attivo' : '' ?>">Periodo intero</span>
+        </div>
+        <!-- v1.3: selettore del giorno di riferimento. L'input date e'
+             trasparente e sovrapposto al pulsante: il tocco apre il
+             calendario nativo su ogni browser (iOS compreso). -->
+        <div class="toggle-modo data-rif<?= $data_rif ? ' con-data' : '' ?>">
+            <label class="btn-data" title="Scegli un giorno nel passato">
+                &#128197;&nbsp;<?= $data_rif ? $oggi_disp : 'Data' ?>
+                <input type="date" id="input-data"
+                       min="<?= htmlspecialchars($limiti['min']) ?>"
+                       max="<?= htmlspecialchars($limiti['max']) ?>"
+                       value="<?= htmlspecialchars($data_rif ?? $limiti['max']) ?>">
+            </label>
+            <?php if ($data_rif): ?>
+            <span id="btn-oggi" title="Torna ad oggi">&#10005;</span>
+            <?php endif; ?>
+        </div>
     </div>
 </div>
 
@@ -203,6 +276,7 @@ $oggi_disp   = (new DateTime($meta['oggi']))->format('d/m/Y');
 var PERIODI  = <?= $periodi_js ?>;   // [{id,label,mm:{mediana,p10..},gg:{...},n_anni,clima}]
 var CORRENTI = <?= $correnti_js ?>;  // {mese:{mm,gg}, stagione:{...}, anno:{...}}
 var MODO     = '<?= $modo ?>';
+var DATA_RIF = <?= json_encode($data_rif) ?>;   // 'YYYY-MM-DD' o null = oggi
 var SOGLIA_GG = <?= json_encode($meta['soglia_gg']) ?>;
 var COPERTURA = <?= $cop_js ?>;          // copertura dei valori correnti (0..1)
 var COP_MIN   = <?= json_encode($meta['copertura_min'] ?? 0.9) ?>;
@@ -570,9 +644,10 @@ function build() {
 
     var cl = etichettaClima();
     document.getElementById('footer-note').textContent =
+        (DATA_RIF ? 'situazione al ' + DATA_RIF.split('-').reverse().join('/') + ' \u2022 ' : '') +
         (cl ? 'climatologia ' + cl + ' \u2022 ' : '') +
         (MODO === 'parziale'
-            ? 'mediana e percentili dal 1\u00b0 del periodo fino al giorno corrente, su tutti gli anni'
+            ? 'mediana e percentili dal 1\u00b0 del periodo fino al giorno ' + (DATA_RIF ? 'scelto' : 'corrente') + ', su tutti gli anni'
             : 'mediana e percentili sui periodi interi')
         + ' \u2022 scale indipendenti per ogni grafico'
         + ' \u2022 giorno di pioggia: \u2265 ' + SOGLIA_GG + ' mm'
@@ -589,13 +664,40 @@ function sendResize() {
     }, '*');
 }
 
-// ---- toggle modalita' ----
+// ---- toggle modalita' e giorno di riferimento (v1.3) ----
+// Compone l'URL conservando la data scelta quando si cambia modalita'.
+function vaiA(modo, data) {
+    var q = [];
+    if (modo === 'completo') q.push('modo=completo');
+    if (data) q.push('data=' + encodeURIComponent(data));
+    window.location.href = window.location.pathname + (q.length ? '?' + q.join('&') : '');
+}
+
 document.getElementById('btn-parziale').addEventListener('click', function() {
-    if (MODO !== 'parziale') window.location.href = window.location.pathname;
+    if (MODO !== 'parziale') vaiA('parziale', DATA_RIF);
 });
 document.getElementById('btn-completo').addEventListener('click', function() {
-    if (MODO !== 'completo') window.location.href = window.location.pathname + '?modo=completo';
+    if (MODO !== 'completo') vaiA('completo', DATA_RIF);
 });
+
+(function() {
+    var inp = document.getElementById('input-data');
+    if (!inp) return;
+    // Desktop: il clic sull'input trasparente non sempre apre il calendario
+    // (in Chrome solo l'icona lo fa): showPicker() lo forza dove esiste.
+    inp.addEventListener('click', function() {
+        try { if (inp.showPicker) inp.showPicker(); } catch (e) {}
+    });
+    inp.addEventListener('change', function() {
+        var v = inp.value;                       // 'YYYY-MM-DD' o '' se cancellata
+        if (!v) return;
+        if (v < inp.min || v > inp.max) return;  // fuori limiti: ignora
+        if (v === inp.max) { vaiA(MODO, null); return; }   // oggi = nessuna data
+        if (v !== DATA_RIF) vaiA(MODO, v);
+    });
+    var x = document.getElementById('btn-oggi');
+    if (x) x.addEventListener('click', function() { vaiA(MODO, null); });
+})();
 
 // ---- tooltip ----
 var tooltipEl = document.getElementById('chart-tooltip');
