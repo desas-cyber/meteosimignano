@@ -2,7 +2,8 @@
 /**
  * ============================================================================
  * TABELLA SOGLIE TERMICHE - DISPLAY LAYER
- * Versione: 2.1 - 2026-11-13
+ * Versione: 2.2 - 2026-11-29
+ *   - 2.2: pulsante istogramma (&#128202;) accanto alla soglia -> grafico_stat2_isto_display.php
  * ============================================================================
  * Tabella unica, due righe per soglia:
  *   - riga principale : stagione in corso (primo giorno, ultimo giorno, n. giorni)
@@ -210,6 +211,20 @@ $ref_data      = $meta['ref_data'] ?? '';
         tr.riga-custom td { background-color: rgba(180,210,255,0.4); }
 
         .stag { font-size: 10px; color: #888; font-weight: normal; white-space: nowrap; }
+        .btn-isto {
+            display: inline-block;
+            font-size: 10px;
+            cursor: pointer;
+            padding: 0 3px;
+            margin-left: 3px;
+            border: 1px solid #bbb;
+            border-radius: 3px;
+            line-height: 14px;
+            vertical-align: middle;
+            opacity: 0.75;
+            user-select: none;
+        }
+        .btn-isto:hover { opacity: 1; border-color: #3366cc; background: #eef3ff; }
         .parziale {
             font-size: 9px;
             color: #b36b00;
@@ -367,7 +382,7 @@ $ref_data      = $meta['ref_data'] ?? '';
                   . ($meta['primo_dato_label'] ? ' (dati termici dal ' . $meta['primo_dato_label'] . ')' : '');
     ?>
         <tr class="riga-att<?= $cls ?>">
-            <td><?= $r['label'] ?> <span class="stag"><?= htmlspecialchars($a['stagione']) ?></span><?php if (!empty($a['parziale'])): ?> <span class="parziale" title="<?= htmlspecialchars($tip_parz) ?>">parziale</span><?php endif; ?></td>
+            <td><?= $r['label'] ?> <span class="stag"><?= htmlspecialchars($a['stagione']) ?></span><?php if (!empty($a['parziale'])): ?> <span class="parziale" title="<?= htmlspecialchars($tip_parz) ?>">parziale</span><?php endif; ?><span class="btn-isto" title="Istogramma giorni consecutivi" data-campo="<?= htmlspecialchars($r['campo']) ?>" data-op="<?= htmlspecialchars($r['op']) ?>" data-val="<?= htmlspecialchars((string)$r['val']) ?>">&#128202;</span></td>
             <td><?= $a['primo'] ?></td>
             <td><?= $a['ultimo'] ?></td>
             <td><?= $a['n'] ?></td>
@@ -566,6 +581,24 @@ document.getElementById('btn-grafico').addEventListener('click', function() {
         iframeId: 'stat-iframe-tab2',
         src:      src
     }, '*');
+});
+
+// ---- pulsante istogramma: apre grafico_stat2_isto_display.php per la soglia della riga ----
+document.querySelectorAll('.btn-isto').forEach(function(b) {
+    b.addEventListener('click', function(e) {
+        e.stopPropagation();
+        var p = { campo: b.getAttribute('data-campo'), op: b.getAttribute('data-op'), val: b.getAttribute('data-val') };
+        if (CTX2.ref_data !== '') p['ref_data'] = CTX2.ref_data;
+        // pagina esatta a cui tornare (con ref_data e soglia custom correnti)
+        p['ritorno'] = 'tabella_stat2_display.php' + window.location.search;
+        var parts = [];
+        for (var k in p) parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(p[k]));
+        window.parent.postMessage({
+            action:   'mostraGrafico',
+            iframeId: 'stat-iframe-tab2',
+            src:      'grafico_stat2_isto_display.php?' + parts.join('&')
+        }, '*');
+    });
 });
 
 // ---- comunica altezza reale al padre (per resize iframe) ----

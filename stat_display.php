@@ -3,6 +3,8 @@
  * STATISTICHE METEO SIMIGNANO - stat_display.php
  * Pagina statistiche: header + immagine principale + tabelle modulari impilabili
  * Struttura analoga a index.php, senza galleria ne tabella_home_display
+ * Versione: 1.1 - 2026-11-29
+ *   - 1.1: tornaTabella accetta srcRitorno (tabella stat2 con i parametri di partenza)
  */
 require_once __DIR__ . '/camera_config.php';
 
@@ -434,7 +436,12 @@ if (!isset($mainImageDate)) {
 
         if (d.action === 'tornaTabella' && fr) {
             var srcOriginale = _iframeSrcOriginali[fr.id];
-            if (srcOriginale) fr.src = srcOriginale;
+            // srcRitorno (opzionale): riapre la tabella stat2 con ref_data / soglia custom di partenza
+            if (d.srcRitorno && /^tabella_stat2_display\.php(\?[A-Za-z0-9_=&%.\-+]*)?$/.test(d.srcRitorno)) {
+                fr.src = d.srcRitorno;
+            } else if (srcOriginale) {
+                fr.src = srcOriginale;
+            }
             // Resetta il pulsante se esiste
             var btnReset = document.querySelector('[data-iframe="' + fr.id + '"]');
             if (btnReset) {

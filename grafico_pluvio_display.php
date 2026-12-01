@@ -2,7 +2,10 @@
 /**
  * ============================================================================
  * GRAFICO STATISTICHE PLUVIO - grafico_pluvio_display.php
- * Versione 1.1 - 15/11/2026
+ * Versione 1.2 - 29/11/2026
+ *   1.2 (29/11/2026) Nuovo layout: la BARRA piena (azzurra mm, verde gg) e' il
+ *       valore ATTUALE; mediana = linea rossa piena, media = linea rossa sottile
+ *       tratteggiata; baffo p10-p90 piu' scuro (#999). Etichetta = valore attuale.
  *   1.1 (15/11/2026) Touch mobile: il trascinamento VERTICALE sul grafico ora
  *       scorre la pagina (prima touchmove + preventDefault bloccava lo scroll
  *       e, con i tre grafici impilati, non restava spazio libero per il dito).
@@ -15,17 +18,14 @@
  * Affiancati su schermi ampi, impilati su mobile. La composizione e' nella
  * costante JS GRAFICI.
  *
- * Per ogni periodo, due barre (climatologia storica):
- *   - barra blu   = mm, MEDIANA (p50)        (asse sinistro, mm)
- *   - barra verde = giorni pioggia, MEDIANA  (asse destro, gg)
- * Su ogni barra:
- *   - baffo chiaro  p10-p90
- *   - baffo scuro   p25-p75
- *   - trattino grigio tratteggiato = media aritmetica (secondaria)
- * I baffi sono percentili, quindi il valore centrale coerente e' il p50.
- * Valori dell'anno in corso, ciascuno sopra la barra di pertinenza:
- *   - segmento ROSSO      = mm cumulati attuali    (sopra la barra mm)
- *   - segmento ARANCIONE  = giorni pioggia attuali (sopra la barra gg)
+ * Per ogni periodo, due barre (valori ATTUALI dell'anno in corso):
+ *   - barra azzurra = mm cumulati attuali      (asse sinistro, mm)
+ *   - barra verde   = giorni pioggia attuali   (asse destro, gg)
+ * Su ogni barra la climatologia storica:
+ *   - linea rossa piena             = MEDIANA (p50)
+ *   - linea rossa sottile tratteg.  = media aritmetica
+ *   - baffo grigio medio  p10-p90
+ *   - baffo grigio scuro  p25-p75
  *
  * PARAMETRI GET:
  *   ?modo=parziale  (default) medie calcolate fino al giorno corrente
@@ -188,13 +188,12 @@ $oggi_disp   = (new DateTime($meta['oggi']))->format('d/m/Y');
 <div class="grafici" id="grafici"></div>
 
 <div class="legend">
-    <span class="leg-item"><span class="leg-box" style="background:rgba(55,138,221,0.55);border:1px solid #2b6db3;"></span>mm mediana</span>
-    <span class="leg-item"><span class="leg-box" style="background:rgba(110,180,110,0.55);border:1px solid #4d8f4d;"></span>gg pioggia mediana</span>
+    <span class="leg-item"><span class="leg-box" style="background:rgba(55,138,221,0.55);border:1px solid #2b6db3;"></span>mm attuali</span>
+    <span class="leg-item"><span class="leg-box" style="background:rgba(110,180,110,0.55);border:1px solid #4d8f4d;"></span>gg pioggia attuali</span>
+    <span class="leg-item"><span class="leg-line" style="background:#D62828;"></span>mediana</span>
+    <span class="leg-item"><span style="display:inline-block;width:18px;height:0;border-top:1.5px dashed #D62828;flex-shrink:0;"></span>media</span>
     <span class="leg-item"><span class="leg-line" style="background:#555;height:2px;"></span>p25&ndash;p75</span>
-    <span class="leg-item"><span class="leg-line" style="background:#bbb;height:2px;"></span>p10&ndash;p90</span>
-    <span class="leg-item"><span style="display:inline-block;width:18px;height:0;border-top:2px dashed #777;flex-shrink:0;"></span>media</span>
-    <span class="leg-item"><span class="leg-line" style="background:#D62828;"></span>mm attuali</span>
-    <span class="leg-item"><span class="leg-line" style="background:#F77F00;"></span>gg attuali</span>
+    <span class="leg-item"><span class="leg-line" style="background:#999;height:2px;"></span>p10&ndash;p90</span>
 </div>
 
 <div class="stat-footer" id="footer-note"></div>
@@ -228,11 +227,10 @@ var BARRA_MAX_PX = 70;   // larghezza massima di una barra, in pixel
 var COL = {
     mmFill:  'rgba(55,138,221,0.55)',  mmStroke: '#2B6DB3',
     ggFill:  'rgba(110,180,110,0.55)', ggStroke: '#4D8F4D',
-    baffoLargo:  '#bbb',
+    baffoLargo:  '#999',
     baffoStretto:'#555',
-    media:       '#777',
-    corrMm:  '#D62828',
-    corrGg:  '#F77F00'
+    mediana:     '#D62828',
+    media:       '#D62828'
 };
 
 var charts  = {};   // id grafico -> istanza Chart
@@ -322,33 +320,8 @@ var pluvioPlugin = {
             var cxMm = x0 + largh * 0.30;
             var cxGg = x0 + largh * 0.70;
 
-            var geoMm = disegnaBarra(ctx, xp, yMm, y0, cxMm, barW, p.mm, COL.mmFill, COL.mmStroke, 'mm', p.label, aree);
-            var geoGg = disegnaBarra(ctx, xp, yGg, y0, cxGg, barW, p.gg, COL.ggFill, COL.ggStroke, 'gg', p.label, aree);
-
-            // ---- valori correnti: ogni riga sta sopra la SUA barra ----
-            // Il segmento e' centrato sulla barra e lungo al massimo quanto
-            // meta' zona: in un grafico a zona singola la meta' zona e' molto
-            // larga e una riga da bordo a centro si staccherebbe dalla barra.
-            if (c) {
-                var mezzaZonaPx = Math.abs(xp(x0 + largh / 2) - xp(x0));
-                var margPx      = Math.abs(xp(x0 + largh * 0.03) - xp(x0));
-                var semiMax     = mezzaZonaPx / 2 - margPx;
-
-                if (c.mm != null) {
-                    var cxPm = xp(cxMm);
-                    var sm   = Math.min(semiMax, (geoMm ? geoMm.semi : 20) * 2.2);
-                    tracciaCorrente(ctx, cxPm - sm, cxPm + sm, yMm(c.mm), COL.corrMm, false);
-                    aree.push({tipo:'linea', x0:cxPm - sm, x1:cxPm + sm, py:yMm(c.mm),
-                               testo:'Attuale: ' + c.mm + ' mm<br>' + p.label});
-                }
-                if (c.gg != null) {
-                    var cxPg = xp(cxGg);
-                    var sg   = Math.min(semiMax, (geoGg ? geoGg.semi : 20) * 2.2);
-                    tracciaCorrente(ctx, cxPg - sg, cxPg + sg, yGg(c.gg), COL.corrGg, true);
-                    aree.push({tipo:'linea', x0:cxPg - sg, x1:cxPg + sg, py:yGg(c.gg),
-                               testo:'Attuale: ' + c.gg + ' gg pioggia<br>' + p.label});
-                }
-            }
+            disegnaBarra(ctx, xp, yMm, y0, cxMm, barW, p.mm, c ? c.mm : null, COL.mmFill, COL.mmStroke, 'mm', p.label, aree);
+            disegnaBarra(ctx, xp, yGg, y0, cxGg, barW, p.gg, c ? c.gg : null, COL.ggFill, COL.ggStroke, 'gg', p.label, aree);
 
             // ---- etichetta zona + periodo di climatologia ----
             var cxZona = xp(x0 + largh / 2);
@@ -378,10 +351,11 @@ var pluvioPlugin = {
     }
 };
 
-function tracciaCorrente(ctx, px0, px1, py, colore, tratteggio) {
+/** Linea orizzontale (mediana / media) */
+function tracciaLinea(ctx, px0, px1, py, colore, spess, tratteggio) {
     ctx.strokeStyle = colore;
-    ctx.lineWidth = 2.5;
-    if (tratteggio) ctx.setLineDash([6, 3]);
+    ctx.lineWidth = spess;
+    if (tratteggio) ctx.setLineDash(tratteggio);
     ctx.beginPath();
     ctx.moveTo(px0, py);
     ctx.lineTo(px1, py);
@@ -389,12 +363,13 @@ function tracciaCorrente(ctx, px0, px1, py, colore, tratteggio) {
     ctx.setLineDash([]);
 }
 
-/** Disegna una barra con baffi; restituisce { semi } = mezza larghezza in px. */
-function disegnaBarra(ctx, xp, yv, y0, cx, barW, stat, fill, stroke, metrica, label, aree) {
-    // Valore centrale = MEDIANA (p50): i baffi sono percentili, quindi il
-    // riferimento coerente e' il p50. La media resta come trattino secondario.
+/**
+ * Disegna barra (valore ATTUALE) + climatologia (baffi, mediana, media).
+ * Restituisce { semi } = mezza larghezza della barra in px.
+ */
+function disegnaBarra(ctx, xp, yv, y0, cx, barW, stat, corr, fill, stroke, metrica, label, aree) {
     var centro = (stat.mediana != null) ? stat.mediana : stat.p50;
-    if (centro == null) return null;
+    if (centro == null && corr == null) return null;
 
     var cxPx = xp(cx);
     // Larghezza limitata in pixel: con una sola zona per grafico le barre
@@ -402,18 +377,20 @@ function disegnaBarra(ctx, xp, yv, y0, cx, barW, stat, fill, stroke, metrica, la
     var semi = Math.min(Math.abs(xp(cx + barW / 2) - cxPx), BARRA_MAX_PX / 2);
     var px0  = cxPx - semi;
     var px1  = cxPx + semi;
-    var pyMed = yv(centro);
 
-    // barra della mediana
-    ctx.fillStyle = fill;
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.rect(px0, pyMed, px1 - px0, y0 - pyMed);
-    ctx.fill();
-    ctx.stroke();
+    // barra piena = valore attuale
+    if (corr != null) {
+        var pyCorr = yv(corr);
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.rect(px0, pyCorr, px1 - px0, y0 - pyCorr);
+        ctx.fill();
+        ctx.stroke();
+    }
 
-    // baffo largo p10-p90 (chiaro)
+    // baffo largo p10-p90
     if (stat.p10 != null && stat.p90 != null) {
         disegnaBaffo(ctx, cxPx, yv(stat.p10), yv(stat.p90), (px1 - px0) * 0.55, COL.baffoLargo, 1.5);
     }
@@ -422,36 +399,35 @@ function disegnaBarra(ctx, xp, yv, y0, cx, barW, stat, fill, stroke, metrica, la
         disegnaBaffo(ctx, cxPx, yv(stat.p25), yv(stat.p75), (px1 - px0) * 0.30, COL.baffoStretto, 2);
     }
 
-    // media aritmetica: trattino tratteggiato sulla larghezza della barra
+    // mediana (rossa piena) e media (rossa sottile tratteggiata), un po' piu'
+    // larghe della barra cosi' restano leggibili anche sotto la sua cima
+    var ext = semi * 0.25;
+    if (centro != null) {
+        tracciaLinea(ctx, px0 - ext, px1 + ext, yv(centro), COL.mediana, 2.5, null);
+    }
     if (stat.media != null) {
-        ctx.strokeStyle = COL.media;
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([3, 2]);
-        ctx.beginPath();
-        ctx.moveTo(px0, yv(stat.media));
-        ctx.lineTo(px1, yv(stat.media));
-        ctx.stroke();
-        ctx.setLineDash([]);
+        tracciaLinea(ctx, px0 - ext, px1 + ext, yv(stat.media), COL.media, 1.2, [4, 3]);
     }
 
-    // etichetta mediana sopra il p90 (o sopra la barra)
-    var unita = metrica === 'mm' ? ' mm' : ' gg';
-    var topVal = stat.p90 != null ? Math.max(stat.p90, centro) : centro;
+    // etichetta = valore attuale, sopra il p90 (o sopra la barra)
+    var unita  = metrica === 'mm' ? ' mm' : ' gg';
+    var topVal = Math.max(stat.p90 != null ? stat.p90 : 0, centro != null ? centro : 0, corr != null ? corr : 0);
     var topPx  = yv(topVal);
-    ctx.fillStyle = stroke;
-    ctx.font = 'bold 9px Arial';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText(centro + unita, cxPx, topPx - 3);
+    if (corr != null) {
+        ctx.fillStyle = stroke;
+        ctx.font = 'bold 9px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(corr + unita, cxPx, topPx - 3);
+    }
 
     // area sensibile tooltip
     var righe = [];
-    if (stat.p90 != null) righe.push('p90: ' + stat.p90 + unita);
-    if (stat.p75 != null) righe.push('p75: ' + stat.p75 + unita);
-    righe.push('<b>Mediana: ' + centro + unita + '</b>');
-    if (stat.p25 != null) righe.push('p25: ' + stat.p25 + unita);
-    if (stat.p10 != null) righe.push('p10: ' + stat.p10 + unita);
-    if (stat.media != null) righe.push('(media: ' + stat.media + unita + ')');
+    righe.push('<b>Attuale: ' + (corr != null ? corr + unita : 'n/d') + '</b>');
+    if (centro != null)     righe.push('Mediana: ' + centro + unita);
+    if (stat.media != null) righe.push('Media: ' + stat.media + unita);
+    if (stat.p25 != null && stat.p75 != null) righe.push('p25&ndash;p75: ' + stat.p25 + '&ndash;' + stat.p75 + unita);
+    if (stat.p10 != null && stat.p90 != null) righe.push('p10&ndash;p90: ' + stat.p10 + '&ndash;' + stat.p90 + unita);
     // Ogni metrica ha il proprio periodo di riferimento: i mm sul periodo
     // intero coprono piu' anni dei giorni di pioggia.
     var cl  = stat.clima;
@@ -459,7 +435,7 @@ function disegnaBarra(ctx, xp, yv, y0, cx, barW, stat, fill, stroke, metrica, la
     righe.push(label + (rif ? ' \u2022 ' + rif : ''));
     aree.push({
         tipo: 'barra',
-        x0: px0, x1: px1,
+        x0: px0 - ext, x1: px1 + ext,
         y0: topPx - 4,
         y1: y0,
         testo: righe.join('<br>')
@@ -531,7 +507,7 @@ function creaRiquadri() {
         cv.setAttribute('role', 'img');
         var nomi = g.zone.map(function(id) { var p = periodo(id); return p ? p.label : id; });
         cv.setAttribute('aria-label', 'Statistiche pioggia ' + nomi.join(', ') +
-                        ': mediana e percentili di mm e giorni di pioggia');
+                        ': mm e giorni di pioggia attuali con mediana, media e percentili');
 
         box.appendChild(cv);
         wrap.appendChild(box);

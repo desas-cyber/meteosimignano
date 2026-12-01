@@ -803,7 +803,10 @@ function getStatData(?string $data_forzata = null, bool $ignora_altri_get = fals
 
 // ============================================================================
 // SOGLIE TERMICHE (tabella 2)
-// Versione: 2.1 - 2026-11-13
+// Versione: 2.3 - 2026-11-29
+// - 2.3: righe con campo/op/val (per pulsante istogramma), funzioni getStat2IstoData()
+// - Soglia gelo secondo indice FD0 (ETCCDI/WMO): Tmin < 0 (non <= 0)
+// - Confronto soglie sul valore arrotondato a 0.1 (risoluzione climatologica)
 // ----------------------------------------------------------------------------
 // - Tabella unica: per ogni soglia stagione in corso + stagione di riferimento
 // - Stagioni: calda dal 15 gen al 14 gen, fredda dal 15 lug al 14 lug.
@@ -879,9 +882,9 @@ function stat2Periodo(PDO $pdo, string $table, string $campo, string $op,
 {
     $stmt = $pdo->prepare(
         "SELECT
-            MIN(CASE WHEN $campo $op :s1 THEN data_giorno END) AS primo,
-            MAX(CASE WHEN $campo $op :s2 THEN data_giorno END) AS ultimo,
-            SUM(CASE WHEN $campo $op :s3 THEN 1 ELSE 0 END)    AS n,
+            MIN(CASE WHEN ROUND($campo, 1) $op :s1 THEN data_giorno END) AS primo,
+            MAX(CASE WHEN ROUND($campo, 1) $op :s2 THEN data_giorno END) AS ultimo,
+            SUM(CASE WHEN ROUND($campo, 1) $op :s3 THEN 1 ELSE 0 END)    AS n,
             COUNT(*)                                            AS validi
          FROM $table
          WHERE data_giorno BETWEEN :i AND :f
@@ -951,7 +954,7 @@ function getStat2Data(): array
         ['campo' => 'temp_max_abs', 'op' => '>',  'val' =>  20.0],
         ['campo' => 'temp_min_abs', 'op' => '>',  'val' =>  18.0],
         ['campo' => 'temp_min_abs', 'op' => '<=', 'val' =>   5.0],
-        ['campo' => 'temp_min_abs', 'op' => '<=', 'val' =>   0.0],
+        ['campo' => 'temp_min_abs', 'op' => '<',  'val' =>   0.0],   // FD0 internazionale
         ['campo' => 'temp_min_abs', 'op' => '<=', 'val' =>  -5.0],
     ];
  
@@ -1003,6 +1006,9 @@ function getStat2Data(): array
  
             $righe[] = [
                 'label'   => stat2LabelSoglia($s['campo'], $s['op'], $s['val']),
+                'campo'   => $s['campo'],
+                'op'      => $s['op'],
+                'val'     => $s['val'],
                 'tipo'    => $caldo ? 'caldo' : 'freddo',
                 'custom'  => !empty($s['custom']),
                 'grigio'  => ($idx % 2 === 1),
@@ -1048,7 +1054,196 @@ function getStat2Data(): array
         ],
     ];
 }
- 
+
+// ============================================================================
+// ISTOGRAMMA SERIE DI GIORNI CONSECUTIVI (grafico_stat2_isto_display.php)
+// Versione: 1.0 - 2026-11-29
+// ----------------------------------------------------------------------------
+// - Stesse stagioni e stesso confronto ROUND(campo,1) della tabella stat2
+// - Ogni giorno della finestra e': S (soddisfa), N (non soddisfa),
+//   M (dato mancante: riga assente o valore fuori range/NULL)
+// - Una serie termina su N, su M o a fine finestra. Se termina (o inizia)
+//   accanto a un giorno M viene marcata come interrotta da dato mancante.
+// - Se la finestra si chiude prima della fine stagione (stagione in corso,
+//   oppure confronto "stesso periodo") la serie che arriva all'ultimo giorno
+//   e' 'aperta': la durata finale potrebbe essere maggiore.
+// ============================================================================
+
+/** Confronto valore/soglia; $op gia' validato (whitelist) dal chiamante */
+function stat2Confronta(float $v, string $op, float $s): bool
+{
+    switch ($op) {
+        case '>=': return $v >= $s;
+        case '>':  return $v >  $s;
+        case '<=': return $v <= $s;
+        case '<':  return $v <  $s;
+    }
+    return false;
+}
+
+/** Serie di giorni consecutivi che soddisfano la soglia in [$inizio, $fine] */
+function stat2Serie(PDO $pdo, string $table, string $campo, string $op, float $val,
+                    string $inizio, string $fine, bool $tronca_fine): array
+{
+    $stmt = $pdo->prepare(
+        "SELECT data_giorno, ROUND($campo, 1) AS v
+         FROM $table
+         WHERE data_giorno BETWEEN :i AND :f
+           AND $campo BETWEEN -30 AND 50"
+    );
+    $stmt->execute([':i' => $inizio, ':f' => $fine]);
+    $valori = [];
+    while ($r = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $valori[substr($r['data_giorno'], 0, 10)] = (float)$r['v'];
+    }
+
+    $serie      = [];
+    $mancanti   = [];
+    $cur        = null;
+    $prec_stato = null;
+    $prec_data  = null;
+    $d   = new DateTime($inizio);
+    $end = new DateTime($fine);
+    while ($d <= $end) {
+        $ds = $d->format('Y-m-d');
+        if (!array_key_exists($ds, $valori)) {
+            $stato = 'M';
+            $mancanti[] = $ds;
+        } else {
+            $stato = stat2Confronta($valori[$ds], $op, $val) ? 'S' : 'N';
+        }
+
+        if ($stato === 'S') {
+            if ($cur === null) {
+                $cur = [
+                    'dal'         => $ds,
+                    'al'          => $ds,
+                    'len'         => 0,
+                    'manca_prima' => ($prec_stato === 'M') ? $prec_data : null,
+                    'manca_dopo'  => null,
+                    'aperta'      => false,
+                ];
+            }
+            $cur['al'] = $ds;
+            $cur['len']++;
+        } elseif ($cur !== null) {
+            if ($stato === 'M') $cur['manca_dopo'] = $ds;
+            $serie[] = $cur;
+            $cur = null;
+        }
+        $prec_stato = $stato;
+        $prec_data  = $ds;
+        $d->modify('+1 day');
+    }
+    if ($cur !== null) {
+        $cur['aperta'] = $tronca_fine;
+        $serie[] = $cur;
+    }
+
+    $giorni = 0;
+    foreach ($serie as &$s) {
+        $giorni += $s['len'];
+        $s['dal_lbl']         = stat2FmtDataBreve($s['dal']);
+        $s['al_lbl']          = stat2FmtDataBreve($s['al']);
+        $s['manca_prima_lbl'] = $s['manca_prima'] ? stat2FmtDataBreve($s['manca_prima']) : null;
+        $s['manca_dopo_lbl']  = $s['manca_dopo']  ? stat2FmtDataBreve($s['manca_dopo'])  : null;
+        $s['interrotta']      = ($s['manca_prima'] !== null || $s['manca_dopo'] !== null);
+    }
+    unset($s);
+
+    return [
+        'inizio'   => $inizio,
+        'fine'     => $fine,
+        'serie'    => $serie,
+        'giorni'   => $giorni,
+        'mancanti' => count($mancanti),
+    ];
+}
+
+function getStat2IstoData(): array
+{
+    global $pdo_lettura;
+    if (!($pdo_lettura instanceof PDO)) {
+        return ['success' => false, 'error' => 'Connessione database non disponibile'];
+    }
+
+    $table_g    = table_name('dati_meteo_giornaliero_simignano');
+    $oggi_reale = get_now('Y-m-d');
+    $ieri       = date('Y-m-d', strtotime($oggi_reale . ' -1 day'));
+
+    // Soglia (whitelist, default: gelo FD0)
+    $campo = $_GET['campo'] ?? 'temp_min_abs';
+    $op    = $_GET['op']    ?? '<';
+    $val   = $_GET['val']   ?? '0';
+    if (!in_array($campo, ['temp_min_abs', 'temp_max_abs'], true)
+        || !in_array($op, ['>=', '>', '<=', '<'], true)
+        || !is_numeric($val) || (float)$val < -30 || (float)$val > 50) {
+        return ['success' => false, 'error' => 'Soglia non valida'];
+    }
+    $val = (float)$val;
+
+    // Data di riferimento (stesse regole della tabella)
+    $ref_data = null;
+    if (!empty($_GET['ref_data'])) {
+        $rd = DateTime::createFromFormat('Y-m-d', $_GET['ref_data']);
+        if ($rd && $rd->format('Y-m-d') === $_GET['ref_data'] && $_GET['ref_data'] <= $ieri) {
+            $ref_data = $_GET['ref_data'];
+        }
+    }
+    $oggi_virt = $ref_data ?? $ieri;
+
+    // Confronto: stagione precedente completa (default) o stesso periodo
+    $confronto = (($_GET['confronto'] ?? '') === 'periodo') ? 'periodo' : 'completa';
+
+    $caldo = in_array($op, ['>', '>='], true);
+
+    // Stagione in corso
+    $att_i         = stat2InizioStagione($oggi_virt, $caldo);
+    $att_fine_stag = date('Y-m-d', strtotime(((int)substr($att_i, 0, 4) + 1) . substr($att_i, 4) . ' -1 day'));
+    $att_f         = $oggi_virt;
+
+    // Stagione precedente
+    $rif_i         = ((int)substr($att_i, 0, 4) - 1) . substr($att_i, 4);
+    $rif_fine_stag = date('Y-m-d', strtotime($att_i . ' -1 day'));
+    $rif_f         = $rif_fine_stag;
+    if ($confronto === 'periodo') {
+        $rif_f = min(statSottraiAnno($att_f), $rif_fine_stag);
+    }
+
+    try {
+        $s_att = stat2Serie($pdo_lettura, $table_g, $campo, $op, $val, $att_i, $att_f, $att_f < $att_fine_stag);
+        $s_rif = stat2Serie($pdo_lettura, $table_g, $campo, $op, $val, $rif_i, $rif_f, $rif_f < $rif_fine_stag);
+    } catch (PDOException $e) {
+        error_log('getStat2IstoData: ' . $e->getMessage());
+        return ['success' => false, 'error' => 'Errore DB serie: ' . $e->getMessage()];
+    }
+
+    $s_att['label'] = stat2LabelStagione($att_i, $caldo)
+                    . ($att_f < $att_fine_stag ? ' (fino al ' . stat2FmtDataBreve($att_f) . ')' : '');
+    $s_rif['label'] = stat2LabelStagione($rif_i, $caldo)
+                    . ($rif_f < $rif_fine_stag ? ' (fino al ' . stat2FmtDataBreve($rif_f) . ')' : '');
+
+    return [
+        'success'   => true,
+        'soglia'    => [
+            'campo' => $campo,
+            'op'    => $op,
+            'val'   => $val,
+            'label' => stat2LabelSoglia($campo, $op, $val),
+            'tipo'  => $caldo ? 'caldo' : 'freddo',
+        ],
+        'confronto' => $confronto,
+        'att'       => $s_att,
+        'rif'       => $s_rif,
+        'meta'      => [
+            'ieri'        => $ieri,
+            'oggi_virt'   => $oggi_virt,
+            'ref_data'    => $ref_data,
+            'generato_il' => get_now(),
+        ],
+    ];
+}
+
 
 // ============================================================================
 // RECORD PIOGGIA (tabella 3)
