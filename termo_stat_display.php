@@ -1,6 +1,9 @@
 <?php
 /**
  * STATISTICHE TERMICHE - termo_stat_display.php
+ * Versione 1.1 - 07/12/2026
+ *   1.1 (07/12/2026) iframe con data-aggiorna="giornaliero": si ricaricano
+ *       da soli quando cambiano i dati (aggiorna_dati_meteo.js 2.0).
  * Pagina statistiche temperatura: header + blocchi modulari impilabili.
  * Copia di pluvio_stat_display.php (stessa struttura, SENZA immagine
  * principale): cambiano solo titolo, blocchi e id degli iframe.
@@ -196,6 +199,7 @@
                     </div>
                     <iframe src="tuo_file.php"
                             id="stat-iframe-termoN"
+                            data-aggiorna="giornaliero"
                             width="100%"
                             frameborder="0"></iframe>
                 </div>
@@ -216,6 +220,7 @@
             <div id="placeholder-termo1" class="stat-table-placeholder">Caricamento dati...</div>
             <iframe src="grafico_termo_display.php?sezione=situazione"
                     id="stat-iframe-termo1"
+                    data-aggiorna="giornaliero"
                     width="100%"
                     frameborder="0"
                     title="Temperatura: indice STI"></iframe>
@@ -229,6 +234,7 @@
             <div id="placeholder-termo2" class="stat-table-placeholder">Caricamento dati...</div>
             <iframe src="grafico_termo_display.php?sezione=andamento"
                     id="stat-iframe-termo2"
+                    data-aggiorna="giornaliero"
                     width="100%"
                     frameborder="0"
                     title="Andamento dell'indice"></iframe>
@@ -242,6 +248,7 @@
             <div id="placeholder-termo3" class="stat-table-placeholder">Caricamento dati...</div>
             <iframe src="grafico_termo_display.php?sezione=anni"
                     id="stat-iframe-termo3"
+                    data-aggiorna="giornaliero"
                     width="100%"
                     frameborder="0"
                     title="Confronto Theil-Sen"></iframe>
@@ -255,6 +262,7 @@
             <div id="placeholder-termo4" class="stat-table-placeholder">Caricamento dati...</div>
             <iframe src="grafico_termo_display.php?sezione=clima"
                     id="stat-iframe-termo4"
+                    data-aggiorna="giornaliero"
                     width="100%"
                     frameborder="0"
                     title="Clima mese per mese"></iframe>
@@ -265,8 +273,8 @@
 
     <!-- JAVASCRIPT -->
 
-    <!-- Ricarica periodica degli iframe con cache-busting.
-         Utile qui: la stima di oggi cambia ogni giorno. -->
+    <!-- Aggiornamento su nuovi dati: ricarica gli iframe con data-aggiorna
+         quando cambia la loro versione in api/versione_dati.php -->
     <script src="aggiorna_dati_meteo.js?v=<?php echo filemtime(__DIR__ . '/aggiorna_dati_meteo.js'); ?>"></script>
 
     <script>

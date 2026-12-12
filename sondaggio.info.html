@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<!--
+    sondaggio.info.html - guida alla lettura del radiosondaggio simulato (radiosondaggio_siena.php)
+    Versione 1.4 - 2026-12-06
+    Storico:
+      1.0  2026-12-05  Prima versione (stesso modello di previsione.info.html 1.9): panoramica, diagramma Skew-T e linee
+                       di riferimento, curve, particella dal suolo e mescolata (con l'avvertenza sull'inversione), LCL / LFC / EL,
+                       CAPE e CIN, indici e soglie, aste del vento, situazioni tipiche, comandi, limiti
+      1.1  2026-12-05  Nuova sezione "Come si usano le linee del rapporto di mescolanza": vapore presente, umidita' relativa,
+                       costruzione dell'LCL con schema, strati secchi e aria che scende
+      1.2  2026-12-05  Costruzione dell'LCL spiegata con i valori reali: una sola linea viola, quella del punto di rugiada al suolo,
+                       e una sola adiabatica secca, quella della temperatura al suolo; nota "l'incontro c'e' sempre, ma non vuol dire nube"
+      1.3  2026-12-06  Ore passate (ultime 24 ore, 4 sondaggi in giallo) nella panoramica e nei comandi
+      1.4  2026-12-06  Ore passate: tolto il riferimento alla scritta "adesso"
+-->
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guida al radiosondaggio simulato - MeteoSimignano</title>
+    <link rel="stylesheet" href="header_shared.css">
+    <style>
+        /* ====================================================================
+           STILI GENERALI (come stat.info.html)
+           ==================================================================== */
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 0;
+            background: #fff;
+        }
+
+        main {
+            width: 100%;
+            max-width: 860px;
+            box-sizing: border-box;
+            padding: 12px 16px 40px 16px;
+        }
+
+        h1.page-title { font-size: 22px; margin: 10px 0 4px 0; text-align: center; }
+        p.page-subtitle { font-size: 13px; color: #777; text-align: center; margin: 0 0 18px 0; }
+
+        h2.sec-title {
+            font-size: 18px;
+            border-bottom: 2px solid #333;
+            padding-bottom: 4px;
+            margin: 28px 0 10px 0;
+        }
+
+        h3.sub-title-info { font-size: 15px; margin: 18px 0 6px 0; color: #333; }
+
+        p, li { font-size: 14px; line-height: 1.55; color: #222; }
+        ul, ol { padding-left: 22px; margin: 6px 0 12px 0; }
+        li { margin-bottom: 5px; }
+
+        .dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            vertical-align: middle;
+            margin-right: 4px;
+        }
+        .sw {
+            display: inline-block;
+            width: 14px;
+            height: 12px;
+            border-radius: 2px;
+            vertical-align: -1px;
+            margin-right: 4px;
+            border: 1px solid #ccc;
+        }
+        .tri {
+            display: inline-block;
+            width: 0; height: 0;
+            border-left: 6px solid transparent;
+            border-right: 6px solid transparent;
+            border-bottom: 11px solid #5a4fcf;
+            vertical-align: 0;
+            margin-right: 4px;
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px 16px;
+            font-size: 13px;
+            background: #fafafa;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin: 8px 0 14px 0;
+        }
+        .legend span.item { white-space: nowrap; }
+
+        .note-box {
+            background: #f2f6fb;
+            border-left: 4px solid #6699cc;
+            border-radius: 0 6px 6px 0;
+            padding: 8px 12px;
+            font-size: 13px;
+            margin: 10px 0;
+        }
+        .note-box p, .note-box li { font-size: 13px; }
+
+        /* mappa della cella del modello (mappa_griglia.html?inc=1) */
+        .mappa-cella { width: 100%; height: 500px; border: 0; display: block; margin: 8px 0 14px 0; }
+        @media (max-width: 600px) { .mappa-cella { height: 420px; } }
+
+        .esempio {
+            background: #fbf8ef;
+            border-left: 4px solid #d9a400;
+            border-radius: 0 6px 6px 0;
+            padding: 8px 12px;
+            font-size: 13px;
+            margin: 10px 0;
+        }
+
+        .toc {
+            background: #fafafa;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 14px;
+            line-height: 1.7;
+            margin-bottom: 6px;
+        }
+        .toc a { color: #336699; text-decoration: none; }
+        .toc a:hover { text-decoration: underline; }
+
+        .tab-wrap { overflow-x: auto; margin: 8px 0 14px 0; }
+        table.info {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 13px;
+        }
+        table.info th, table.info td {
+            border: 1px solid #ddd;
+            padding: 5px 8px;
+            text-align: left;
+            vertical-align: top;
+            line-height: 1.4;
+        }
+        table.info th { background: #f3f3f3; }
+
+        dfn { font-style: normal; font-weight: bold; }
+
+        /* ---- HEADER MENU (identico alle altre pagine) ---- */
+        .header-menu-container { position: relative; }
+        .menu-toggle { background: none; border: none; cursor: pointer; padding: 0; }
+
+        .submenu {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            margin-top: 10px;
+            background: white;
+            border: 2px solid #333;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            min-width: max-content;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-10px);
+            transition: all 0.2s ease;
+            z-index: 1000;
+        }
+        .submenu.active { opacity: 1; visibility: visible; transform: translateY(0); }
+
+        .submenu-item {
+            display: block;
+            padding: 12px 20px;
+            color: #333;
+            text-decoration: none;
+            font-size: 14px;
+            transition: background-color 0.2s ease;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .submenu-item:last-child  { border-bottom: none; }
+        .submenu-item:hover       { background-color: #f8f8f8; }
+        .submenu-item:first-child { border-radius: 8px 8px 0 0; }
+        .submenu-item:last-child  { border-radius: 0 0 8px 8px; }
+
+        .submenu-item.has-sub {
+            position: relative;
+            cursor: pointer;
+            padding: 12px 20px;
+            border-bottom: 1px solid #f0f0f0;
+            user-select: none;
+        }
+        .submenu-item.has-sub:hover,
+        .submenu-item.has-sub.sub-active { background-color: #f8f8f8; }
+        .sub-submenu {
+            position: absolute;
+            top: 0;
+            left: 100%;
+            margin-left: 4px;
+            background: white;
+            border: 2px solid #333;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            min-width: max-content;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateX(-6px);
+            transition: all 0.2s ease;
+            z-index: 1100;
+        }
+        .submenu-item.has-sub.sub-active .sub-submenu {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(0);
+        }
+        @media (max-width: 768px) {
+            .sub-submenu {
+                left: auto;
+                right: 0;
+                top: 100%;
+                margin-left: 0;
+                margin-top: 2px;
+                transform: translateY(-6px);
+            }
+            .submenu-item.has-sub.sub-active .sub-submenu { transform: translateY(0); }
+        }
+        .sub-submenu .submenu-item { padding: 6px 16px; }
+    </style>
+</head>
+
+<body>
+
+    <!-- ====================================================================
+         HEADER - come previsione_display.php, con "Indietro" a sinistra
+         ==================================================================== -->
+    <header class="main-header">
+
+        <a href="radiosondaggio_siena.php" class="header-icon left-icon" title="Torna al radiosondaggio">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+            <span class="icon-label">Indietro</span>
+        </a>
+
+        <div class="header-content">
+            <h1 class="main-title">
+                <a href="index.php" style="text-decoration: none; color: inherit;">MeteoSimignano</a>
+            </h1>
+            <h1 class="sub-title sub-title-row">
+                <span>43&#176;17&#8242;32.5&#8243;N 11&#176;10&#8242;01.49&#8243;E @ 418m slm</span>
+            </h1>
+        </div>
+
+        <div class="header-menu-container">
+            <button class="header-icon right-icon menu-toggle" title="Menu">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 6h16M4 12h16M4 18h16"></path>
+                </svg>
+                <span class="icon-label">Menu</span>
+            </button>
+
+            <div class="submenu">
+                <a href="index.php" class="submenu-item">Home</a>
+                <a href="belle.php" class="submenu-item">Diario del cielo</a>
+                <a href='grafici_termo_plotly.php?range=24h&visible=' class="submenu-item">Grafici</a>
+                <a href="pluvio.html" class="submenu-item">Pioggia: 24h</a>
+                <a href="pluvio_tab.php" class="submenu-item">Pioggia: tabella</a>
+                <a href="previsione_display.php" class="submenu-item">Previsione</a>
+                <a href="radiosondaggio_siena.php" class="submenu-item">Radiosondaggio</a>
+                <div class="submenu-item has-sub">
+                    <span class="submenu-item-label">Statistiche &#9658;</span>
+                    <div class="sub-submenu">
+                        <a href="stat_display.php" class="submenu-item">Tabelle</a>
+                        <a href="termo_stat_display.php" class="submenu-item">Termo</a>
+                        <a href="pluvio_stat_display.php" class="submenu-item">Pluvio</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ====================================================================
+         CONTENUTO
+         ==================================================================== -->
+    <main>
+
+        <h1 class="page-title">Guida al Radiosondaggio simulato</h1>
+        <p class="page-subtitle">Come leggere il diagramma Skew-T, la particella, CAPE, CIN e gli indici di instabilit&agrave;</p>
+
+        <div class="toc">
+            <strong>Indice:</strong>
+            <a href="#panoramica">Panoramica</a> &middot;
+            <a href="#diagramma">Il diagramma</a> &middot;
+            <a href="#curve">Le curve</a> &middot;
+            <a href="#mescolanza">Rapporto di mescolanza</a> &middot;
+            <a href="#particella">La particella</a> &middot;
+            <a href="#livelli">LCL, LFC, EL</a> &middot;
+            <a href="#cape">CAPE e CIN</a> &middot;
+            <a href="#indici">Gli indici</a> &middot;
+            <a href="#vento">Il vento</a> &middot;
+            <a href="#tipici">Situazioni tipiche</a> &middot;
+            <a href="#comandi">Comandi della pagina</a> &middot;
+            <a href="#limiti">Limiti e note</a>
+        </div>
+
+        <!-- ================================================================ -->
+        <h2 class="sec-title" id="panoramica">Panoramica</h2>
+        <p>
+            Un <dfn>radiosondaggio</dfn> misura come cambiano temperatura, umidit&agrave; e vento salendo nell'atmosfera:
+            un pallone sonda sale fino a 20&ndash;30 km e trasmette i dati. In Italia i lanci si fanno in poche stazioni
+            (le pi&ugrave; vicine a noi sono Pratica di Mare, vicino a Roma, e San Pietro Capofiume, vicino a Bologna), di solito due volte al giorno.
+        </p>
+        <p>
+            Qui il sondaggio &egrave; <strong>simulato</strong>: il profilo verticale viene dal modello deterministico
+            <strong>ECMWF</strong> sulla cella di Simignano (circa 25 km, vedi la
+            <a href="previsione.info.html#cella">guida alla previsione</a>), su 11 livelli di pressione da 925 a 100 hPa
+            pi&ugrave; i valori al suolo, <strong>una volta ogni 3 ore per le prossime 48 ore</strong> e <strong>ogni 6 ore per le ultime 24</strong>. I dati vengono aggiornati quattro
+            volte al giorno, dopo ogni corsa del modello. Tutti i calcoli (particella, CAPE, CIN, indici) sono fatti dal profilo,
+            cos&igrave; il disegno e i numeri corrispondono sempre.
+        </p>
+        <p>
+            Serve soprattutto a capire <strong>quanto l'atmosfera &egrave; stabile o instabile</strong>: se possono nascere
+            cumuli e temporali, a che quota, con quanta energia, e se ci sono inversioni, strati umidi o secchi.
+        </p>
+
+        <!-- ================================================================ -->
+        <h2 class="sec-title" id="diagramma">Il diagramma Skew-T</h2>
+        <p>
+            &Egrave; il diagramma usato in tutto il mondo per i radiosondaggi. All'inizio sembra complicato perch&eacute; contiene
+            molte linee di riferimento, ma ognuna ha un significato preciso.
+        </p>
+        <ul>
+            <li><strong>In verticale la pressione</strong> (a sinistra, in hPa) su scala logaritmica, con accanto la quota in km.
+                1000 hPa &egrave; circa il livello del mare, 850 hPa circa 1500 m, 500 hPa circa 5500 m, 300 hPa circa 9000 m.
+                La fascia color terra in basso &egrave; il <strong>suolo</strong>, alla quota della cella del modello.</li>
+            <li><strong>Le temperature sono inclinate</strong> di 45&deg; (da qui il nome <em>skew</em>, "inclinato"): una
+                temperatura costante non &egrave; una linea verticale ma una linea obliqua verso destra. I numeri in basso valgono
+                solo all'altezza del bordo inferiore. L'<strong>isoterma 0 &deg;C</strong> &egrave; disegnata in blu.
+                L'inclinazione serve a separare bene le curve: in un diagramma "dritto" temperatura e rugiada sarebbero schiacciate a sinistra.</li>
+        </ul>
+        <p>Le linee di riferimento:</p>
+        <div class="tab-wrap">
+        <table class="info">
+            <tr><th>Linea</th><th>Aspetto</th><th>Cosa rappresenta</th></tr>
+            <tr><td>Isoterme</td><td>linee oblique grigie (0 &deg;C in blu)</td><td>temperatura costante, ogni 10 &deg;C</td></tr>
+            <tr><td>Isobare</td><td>linee orizzontali grigie</td><td>pressione costante</td></tr>
+            <tr><td><dfn>Adiabatiche secche</dfn></td><td>curve arancio continue</td><td>come si raffredda l'aria <strong>non satura</strong> che sale:
+                circa 10 &deg;C ogni 1000 m</td></tr>
+            <tr><td><dfn>Adiabatiche umide</dfn></td><td>curve verdi tratteggiate</td><td>come si raffredda l'aria <strong>satura</strong> (dentro una nube):
+                pi&ugrave; lentamente, 4&ndash;7 &deg;C ogni 1000 m, perch&eacute; il vapore che condensa libera calore</td></tr>
+            <tr><td><dfn>Rapporto di mescolanza</dfn></td><td>linee viola puntinate con i numeri 1, 2, 4, 8, 12, 16, 20</td><td>grammi di vapore per kg di aria
+                secca che saturano l'aria in quel punto (vedi <a href="#mescolanza">come si usano</a>)</td></tr>
+        </table>
+        </div>
+        <div class="note-box">
+            Il diagramma ha due sfondi, chiaro e scuro, con lo stesso significato dei colori; lo scuro (predefinito) fa risaltare meglio le linee.
+            La scelta resta memorizzata nel browser.
+        </div>
+
+        <!-- ================================================================ -->
+        <h2 class="sec-title" id="curve">Le curve: temperatura e punto di rugiada</h2>
+        <ul>
+            <li><span class="dot" style="background:#d1362b;"></span><strong>Curva rossa: temperatura</strong> dell'aria ai vari livelli.</li>
+            <li><span class="dot" style="background:#1f8a4c;"></span><strong>Curva verde: punto di rugiada</strong>, cio&egrave; la temperatura alla quale
+                l'aria diventerebbe satura. Dice quanto vapore c'&egrave;.</li>
+        </ul>
+        <p>La <strong>distanza tra le due curve</strong> &egrave; la cosa pi&ugrave; importante da guardare:</p>
+        <ul>
+            <li><strong>curve vicine o sovrapposte</strong> (meno di 2&ndash;3 &deg;C): aria satura o quasi, cio&egrave; <strong>nubi</strong> (o nebbia al suolo);</li>
+            <li><strong>curve lontane</strong> (oltre 10 &deg;C): aria secca, cielo sereno a quella quota;</li>
+            <li>la <strong>curva rossa che piega verso destra salendo</strong> indica un'<dfn>inversione termica</dfn>: la temperatura aumenta con la quota
+                invece di diminuire. L'aria sotto l'inversione resta "intrappolata" (nebbie, smog, nubi basse sotto il "coperchio").</li>
+        </ul>
+        <h3 class="sub-title-info" id="mescolanza">Come si usano le linee del rapporto di mescolanza (viola)</h3>
+        <p>
+            Il <dfn>rapporto di mescolanza</dfn> &egrave; la quantit&agrave; di vapore acqueo contenuta nell'aria, in <strong>grammi per kg di aria secca</strong> (g/kg).
+            Ogni linea viola unisce i punti del diagramma (temperatura e pressione) in cui l'aria <strong>satura</strong> contiene quella quantit&agrave; di vapore:
+            la linea "8" passa per circa 11 &deg;C al suolo e per circa 2 &deg;C a 700 hPa. Le linee si usano in quattro modi.
+        </p>
+
+        <p><strong>1. Quanto vapore c'&egrave; davvero: si guarda la curva verde.</strong>
+            Il punto di rugiada &egrave; la temperatura a cui l'aria diventerebbe satura senza aggiungere vapore; quindi la linea viola su cui cade
+            la curva verde dice <strong>quanti grammi di vapore ci sono</strong> a quella quota. Se il punto cade tra due linee si stima a occhio
+            (a met&agrave; tra la "4" e la "8" sono circa 6 g/kg).</p>
+
+        <p><strong>2. Quanto vapore potrebbe esserci: si guarda la curva rossa.</strong>
+            La linea viola su cui cade la temperatura dice quanto vapore servirebbe per <strong>saturare</strong> l'aria a quella quota.
+            Il rapporto tra i due numeri &egrave; circa l'<strong>umidit&agrave; relativa</strong>:</p>
+        <div class="esempio">
+            <strong>Esempio a 850 hPa</strong> (circa 1500 m): temperatura 10 &deg;C, punto di rugiada 0 &deg;C. La curva rossa cade circa sulla linea 9,
+            la verde circa sulla 4,5. L'aria contiene 4,5 g/kg su 9 possibili: umidit&agrave; relativa circa <strong>50%</strong>.
+            Se le due curve cadono sulla stessa linea l'umidit&agrave; &egrave; 100%: nube o nebbia.
+        </div>
+
+        <p><strong>3. Trovare a mano la base delle nubi (LCL): contano solo due valori reali, quelli al suolo.</strong></p>
+        <p>
+            Delle tante linee viola del diagramma, per la particella ne conta <strong>una sola</strong>: quella che passa per il
+            <strong>punto di rugiada al suolo</strong>. &Egrave; la quantit&agrave; di vapore che l'aria ha alla partenza, e salendo senza condensare
+            l'aria non ne perde n&eacute; ne guadagna. Allo stesso modo, delle tante adiabatiche secche conta solo quella che passa per la
+            <strong>temperatura al suolo</strong>. I due valori di partenza si leggono passando il mouse sul punto del suolo.
+        </p>
+        <ol>
+            <li><strong>Mescolanza di partenza</strong>: trova il punto verde al suolo (punto di rugiada) e guarda su quale linea viola cade, o tra quali due.
+                Esempio: Td 12 &deg;C al suolo cade circa sulla linea "9": ci sono circa 9 g di vapore per kg d'aria.</li>
+            <li><strong>Vapore costante</strong>: da quel punto sali <strong>parallelo alle linee viola</strong> (quasi dritte, un po' inclinate a sinistra).
+                Il punto di rugiada della particella scende di circa 2 &deg;C ogni 1000 m.</li>
+            <li><strong>Temperatura</strong>: dal punto rosso al suolo sali lungo l'<strong>adiabatica secca</strong> (arancio): la temperatura della particella
+                scende di circa 10 &deg;C ogni 1000 m.</li>
+            <li><strong>Incontro = LCL</strong>: le due linee si avvicinano di circa 8 &deg;C ogni 1000 m e si incontrano dopo circa <strong>125 m per ogni grado</strong>
+                di differenza iniziale tra temperatura e punto di rugiada. Esempio: al suolo 20 &deg;C e 12 &deg;C, 8 gradi di differenza: LCL circa
+                1000 m sopra il suolo.</li>
+        </ol>
+        <div style="margin:8px 0 14px 0">
+            <svg viewBox="0 0 460 250" style="width:100%;max-width:460px;height:auto;display:block;font-family:Arial,sans-serif" role="img" aria-label="Costruzione dell'LCL con le linee del rapporto di mescolanza">
+                <rect x="0.5" y="0.5" width="459" height="249" fill="#fcfdfe" stroke="#c9d3de"></rect>
+                <line x1="20" y1="215" x2="440" y2="215" stroke="#7a6a50" stroke-width="2"></line>
+                <text x="24" y="232" font-size="11" fill="#7a6a50">suolo</text>
+                <path d="M300,215 C270,170 235,125 205,85" fill="none" stroke="#c9741c" stroke-width="2.2"></path>
+                <text x="303" y="205" font-size="11" fill="#c9741c">adiabatica secca</text>
+                <path d="M140,215 L205,85" fill="none" stroke="#8a4fc4" stroke-width="2.2" stroke-dasharray="3 3"></path>
+                <text x="40" y="150" font-size="11" fill="#7a3fb4">linea viola</text>
+                <text x="40" y="163" font-size="11" fill="#7a3fb4">(vapore costante)</text>
+                <path d="M205,85 C195,60 185,40 172,15" fill="none" stroke="#2f8f46" stroke-width="2.2" stroke-dasharray="7 3"></path>
+                <text x="210" y="40" font-size="11" fill="#2f8f46">poi adiabatica umida</text>
+                <circle cx="300" cy="215" r="5" fill="#c8231b"></circle>
+                <text x="292" y="240" font-size="11" fill="#c8231b" font-weight="700">T al suolo</text>
+                <circle cx="140" cy="215" r="5" fill="#137a3c"></circle>
+                <text x="104" y="240" font-size="11" fill="#137a3c" font-weight="700">Td al suolo</text>
+                <circle cx="205" cy="85" r="6" fill="#ffffff" stroke="#1c2733" stroke-width="2"></circle>
+                <line x1="211" y1="85" x2="270" y2="85" stroke="#1c2733"></line>
+                <text x="274" y="89" font-size="12" font-weight="700" fill="#1c2733">LCL = base della nube</text>
+            </svg>
+            <p style="font-size:12px;color:#666;margin:4px 0 0 0">Schema: dalla temperatura al suolo si sale lungo l'adiabatica secca, dal punto di rugiada lungo la linea viola;
+            l'incontro &egrave; l'LCL. Sopra, l'aria satura prosegue lungo l'adiabatica umida (&egrave; la linea tratteggiata della particella).</p>
+        </div>
+        <p>
+            Non serve farlo a mano: &egrave; quello che disegna la <strong>linea tratteggiata della particella</strong>. La parte bassa &egrave; l'adiabatica secca partita
+            dalla temperatura al suolo; il punto in cui piega &egrave; l'incontro con la linea viola partita dal punto di rugiada al suolo.
+            Con la <strong>particella mescolata</strong> i due valori di partenza non sono quelli a 2 m ma le <strong>medie dei primi 500 m</strong>
+            (temperatura potenziale e vapore): per questo le due particelle danno basi delle nubi diverse.
+        </p>
+        <div class="note-box">
+            <strong>L'incontro c'&egrave; sempre, ma non vuol dire nube.</strong> Al suolo le due linee partono separate (temperatura sopra il punto di rugiada:
+            aria non satura) e si incontrano sempre pi&ugrave; in alto, tranne quando al suolo coincidono: allora c'&egrave; nebbia. L'LCL risponde a una domanda
+            ipotetica: <em>se</em> l'aria del suolo salisse, a che quota diventerebbe nube? Come ogni acqua ha la sua temperatura di ebollizione, ma non per
+            questo sta bollendo. Perch&eacute; l'aria salga davvero serve un "motore": il sole che crea le termiche, un fronte, i rilievi, la convergenza dei venti.
+            Senza motore il cielo resta sereno anche con un LCL basso. Le nubi che <em>ci sono</em> si riconoscono invece dalle curve dell'ambiente,
+            rossa e verde, che si toccano.
+        </div>
+
+        <p><strong>4. Confrontare gli strati e seguire l'aria che scende.</strong></p>
+        <ul>
+            <li>Una curva verde che <strong>salta verso sinistra</strong> attraversando molte linee viola indica uno strato molto pi&ugrave; secco sopra uno umido
+                (tipico sopra un'inversione o con aria secca in quota): i cumuli che lo raggiungono si sfilacciano.</li>
+            <li>Lo stesso vale per l'aria che <strong>scende</strong>, per esempio sottovento ai rilievi: conserva i suoi grammi di vapore ma si scalda lungo
+                l'adiabatica secca, quindi arriva in basso calda e secca (effetto <em>f&ouml;hn</em>).</li>
+            <li>Per i temporali conta il vapore nei <strong>primi 1&ndash;1,5 km</strong>: d'estate valori di 12&ndash;16 g/kg sono il "carburante" dei temporali;
+                d'inverno 2&ndash;4 g/kg indicano aria asciutta.</li>
+        </ul>
+        <div class="note-box">
+            Le linee viola si fermano a 600 hPa: pi&ugrave; in alto l'aria &egrave; cos&igrave; fredda che contiene pochissimo vapore (meno di 1 g/kg) e le linee
+            diventerebbero troppo fitte per essere utili.
+        </div>
+        <p>Passando il mouse (o toccando) un punto delle curve si leggono il livello, la quota, la temperatura, il punto di rugiada e il vento.</p>
+
+        <!-- ================================================================ -->
+        <h2 class="sec-title" id="particella">La particella (linea tratteggiata)</h2>
+        <p>
+            La linea tratteggiata (nera sullo sfondo chiaro, bianca sullo scuro) &egrave; il percorso di una <dfn>particella</dfn>: una "bolla" d'aria
+            che immaginiamo di sollevare dal basso, senza che si mescoli con l'aria intorno.
+        </p>
+        <ol>
+            <li>finch&eacute; non &egrave; satura, sale lungo l'<strong>adiabatica secca</strong> (circa &minus;10 &deg;C ogni 1000 m) e conserva il suo vapore (linea viola);</li>
+            <li>quando la sua temperatura raggiunge il suo punto di rugiada diventa <strong>satura</strong>: &egrave; la base della nube (<a href="#livelli">LCL</a>);</li>
+            <li>da l&igrave; sale lungo l'<strong>adiabatica umida</strong>, raffreddandosi pi&ugrave; lentamente.</li>
+        </ol>
+        <p>
+            Il confronto con la curva rossa dice tutto: dove la particella &egrave; <strong>pi&ugrave; calda</strong> dell'aria intorno &egrave; pi&ugrave; leggera e sale da sola
+            (instabilit&agrave;); dove &egrave; <strong>pi&ugrave; fredda</strong> &egrave; pi&ugrave; pesante e tende a ricadere (stabilit&agrave;).
+        </p>
+
+        <h3 class="sub-title-info">Particella dal suolo o mescolata 500 m</h3>
+        <p>In alto nella pagina si sceglie da dove parte la particella:</p>
+        <div class="tab-wrap">
+        <table class="info">
+            <tr><th></th><th>Dal suolo</th><th>Mescolata 500 m</th></tr>
+            <tr><td>Aria di partenza</td><td>temperatura e punto di rugiada a 2 m</td><td>media dei primi 500 m sopra il suolo (circa 50 hPa):
+                temperatura potenziale media e vapore medio</td></tr>
+            <tr><td>Rappresenta</td><td>l'aria a contatto con il terreno</td><td>l'aria di uno strato rimescolato, quella che sale davvero nelle termiche e nei cumuli</td></tr>
+            <tr><td>Quando &egrave; adatta</td><td>sera, notte, inverno, nebbie; in generale quando c'&egrave; un'inversione vicino al suolo</td>
+                <td>pomeriggio di sole, quando il riscaldamento del suolo rimescola i primi chilometri</td></tr>
+            <tr><td>Effetto tipico</td><td>nel pomeriggio estivo CAPE spesso sovrastimato (strato superficiale surriscaldato e umido)</td>
+                <td>CAPE di solito pi&ugrave; basso del 20&ndash;40%, pi&ugrave; vicino a quello che si realizza; base dei cumuli pi&ugrave; realistica</td></tr>
+        </table>
+        </div>
+        <div class="note-box">
+            <strong>Attenzione con l'inversione.</strong> La particella mescolata presuppone che i primi 500 m siano davvero rimescolati. Di notte o d'inverno,
+            con un'inversione forte vicino al suolo, quei 500 m contengono anche l'aria calda e secca sopra l'inversione: la media d&agrave; una particella
+            "finta", pi&ugrave; calda e secca di qualsiasi aria reale, e la base delle nubi risulta troppo alta.
+            <br><strong>Esempio</strong> (sera del 5 dicembre 2026, anticiclone): al suolo circa 0 &deg;C con rugiada circa &minus;2 &deg;C, a 925 hPa gi&agrave; circa 10 &deg;C.
+            Dal suolo l'LCL &egrave; a 0,8 km; con la particella mescolata a 1,7 km. Quella giusta in quel caso &egrave; la prima. All'aeroporto di Grosseto
+            il cielo era sereno (CAVOK): la particella saturerebbe a poche centinaia di metri, ma nessuno la solleva, e al massimo si forma nebbia nelle valli.
+        </div>
+        <p>
+            K-index, Total Totals e Showalter non dipendono dalla scelta: sono definiti a livelli fissi (850, 700, 500 hPa).
+        </p>
+
+        <!-- ================================================================ -->
+        <h2 class="sec-title" id="livelli">I livelli caratteristici: LCL, LFC, EL</h2>
+        <p>A destra del diagramma sono segnati, con pressione e quota:</p>
+        <div class="tab-wrap">
+        <table class="info">
+            <tr><th>Sigla</th><th>Nome</th><th>Significato</th></tr>
+            <tr><td><strong>LCL</strong></td><td>livello di condensazione per sollevamento</td><td>dove la particella diventa satura: la <strong>base</strong> della nube
+                che si formerebbe sollevando quell'aria. Si stima anche a mano: circa <strong>125 m di salita per ogni grado</strong> di differenza tra temperatura e
+                punto di rugiada della particella.</td></tr>
+            <tr><td><strong>LFC</strong></td><td>livello di convezione libera</td><td>da qui in su la particella &egrave; pi&ugrave; calda dell'aria intorno e sale
+                <strong>da sola</strong>. Se manca, non c'&egrave; convezione libera: l'atmosfera &egrave; stabile per l'aria che parte dal basso.</td></tr>
+            <tr><td><strong>EL</strong></td><td>livello di equilibrio</td><td>dove la particella torna alla temperatura dell'aria intorno e smette di salire:
+                circa la <strong>cima</strong> dei cumulonembi (l'"incudine" dei temporali).</td></tr>
+        </table>
+        </div>
+        <div class="note-box">
+            <strong>LCL non vuol dire che ci sono nubi.</strong> L'LCL dice dove <em>si formerebbe</em> la nube <em>se</em> l'aria del suolo venisse sollevata
+            (dalle termiche, da un fronte, dai rilievi). Le nubi che ci sono davvero si riconoscono dove <strong>le curve rossa e verde si toccano o quasi</strong>.
+            Un LCL basso con le curve lontane in quota &egrave; normale: in basso c'&egrave; uno strato umido, sopra aria secca.
+        </div>
+
+        <!-- ================================================================ -->
+        <h2 class="sec-title" id="cape">CAPE e CIN (le aree colorate)</h2>
+        <ul>
+            <li><span class="sw" style="background:rgba(225,60,40,.28)"></span><strong>Area rossa: CAPE</strong> (<em>Convective Available Potential Energy</em>):
+                tra LFC ed EL, dove la particella &egrave; pi&ugrave; calda dell'ambiente. &Egrave; l'<strong>energia</strong> che spinge l'aria verso l'alto, in J/kg.
+                Pi&ugrave; l'area &egrave; larga e alta, pi&ugrave; forti possono essere le correnti ascensionali dei temporali.</li>
+            <li><span class="sw" style="background:rgba(40,100,220,.25)"></span><strong>Area blu: CIN</strong> (<em>Convective Inhibition</em>): sotto l'LFC, dove
+                la particella &egrave; pi&ugrave; fredda. &Egrave; la <strong>barriera</strong> da superare prima che la convezione parta da sola (valore negativo, in J/kg).
+                La superano il riscaldamento del giorno, un fronte, la brezza o il sollevamento sui rilievi.</li>
+        </ul>
+        <div class="tab-wrap">
+        <table class="info">
+            <tr><th>CAPE (J/kg)</th><th>Lettura</th><th>CIN (J/kg)</th><th>Lettura</th></tr>
+            <tr><td><span class="dot" style="background:#2e9e5b;"></span>sotto 300</td><td>poca energia: al massimo rovesci deboli</td>
+                <td><span class="dot" style="background:#2e9e5b;"></span>da 0 a &minus;25</td><td>nessuna barriera importante</td></tr>
+            <tr><td><span class="dot" style="background:#d9a400;"></span>300&ndash;1000</td><td>instabilit&agrave; moderata: temporali possibili</td>
+                <td><span class="dot" style="background:#d9a400;"></span>&minus;25 / &minus;75</td><td>barriera piccola, superabile con il riscaldamento del giorno</td></tr>
+            <tr><td><span class="dot" style="background:#e67e22;"></span>1000&ndash;2000</td><td>atmosfera instabile: temporali anche forti</td>
+                <td><span class="dot" style="background:#e67e22;"></span>&minus;75 / &minus;150</td><td>barriera robusta: serve un innesco forte</td></tr>
+            <tr><td><span class="dot" style="background:#c0392b;"></span>oltre 2000</td><td>molto instabile: temporali violenti possibili</td>
+                <td><span class="dot" style="background:#c0392b;"></span>oltre &minus;150</td><td>"coperchio" quasi impossibile da rompere</td></tr>
+        </table>
+        </div>
+        <div class="esempio">
+            <strong>CAPE alto non vuol dire temporale sicuro.</strong> Una giornata con CAPE 1500 e CIN &minus;200 pu&ograve; restare serena: l'energia c'&egrave;, ma nulla
+            rompe il coperchio. Quando a fine pomeriggio la barriera cede (o arriva un fronte) i temporali possono partire all'improvviso e violenti.
+            Nel riquadro degli indici, accanto al CAPE calcolato qui, c'&egrave; anche il CAPE calcolato dal modello: pu&ograve; essere diverso perch&eacute;
+            il modello usa i suoi livelli interni, molto pi&ugrave; fitti.
+        </div>
+
+        <!-- ================================================================ -->
+        <h2 class="sec-title" id="indici">Gli indici</h2>
+        <p>
+            Nel riquadro a destra ogni indice ha un pallino: <span class="dot" style="background:#2e9e5b;"></span>verde = tranquillo,
+            <span class="dot" style="background:#d9a400;"></span>giallo, <span class="dot" style="background:#e67e22;"></span>arancio,
+            <span class="dot" style="background:#c0392b;"></span>rosso = situazione favorevole ai temporali. Sotto c'&egrave; una lettura automatica.
+        </p>
+        <div class="tab-wrap">
+        <table class="info">
+            <tr><th>Indice</th><th>Come si calcola</th><th>Soglie (verde / giallo / arancio / rosso)</th></tr>
+            <tr><td><strong>Lifted Index (LI)</strong></td><td>temperatura dell'aria a 500 hPa meno quella della particella a 500 hPa</td>
+                <td>sopra 0 / da 0 a &minus;3 / da &minus;3 a &minus;6 / sotto &minus;6 (negativo = instabile)</td></tr>
+            <tr><td><strong>K-index</strong></td><td>(T850 &minus; T500) + Td850 &minus; (T700 &minus; Td700): instabilit&agrave; e umidit&agrave; nei livelli medi</td>
+                <td>sotto 20 / 20&ndash;26 / 26&ndash;31 / oltre 31 (temporali di massa d'aria probabili)</td></tr>
+            <tr><td><strong>Total Totals</strong></td><td>T850 + Td850 &minus; 2&times;T500</td><td>sotto 44 / 44&ndash;48 / 48&ndash;52 / oltre 52 (temporali forti possibili)</td></tr>
+            <tr><td><strong>Showalter</strong></td><td>come il Lifted Index, ma con la particella sollevata da 850 hPa: utile quando lo strato al suolo &egrave; freddo</td>
+                <td>sopra 0 / da 0 a &minus;3 / da &minus;3 a &minus;6 / sotto &minus;6</td></tr>
+            <tr><td><strong>Acqua precipitabile</strong></td><td>vapore in tutta la colonna d'aria fino a 300 hPa, in mm (se condensasse tutto)</td>
+                <td>sotto 15 / 15&ndash;25 / 25&ndash;35 / oltre 35 mm (piogge intense possibili)</td></tr>
+            <tr><td><strong>Taglio 0&ndash;6 km</strong></td><td>differenza (in direzione e velocit&agrave;) tra il vento al suolo e quello 6 km pi&ugrave; in alto</td>
+                <td>sotto 35 / 35&ndash;55 / 55&ndash;75 / oltre 75 km/h (temporali organizzati, multicelle, supercelle)</td></tr>
+            <tr><td><strong>Base nubi (LCL)</strong></td><td>quota dell'LCL della particella scelta</td><td>&ndash;</td></tr>
+            <tr><td><strong>Zero termico</strong></td><td>quota pi&ugrave; alta in cui la temperatura passa sotto zero (quella della massa d'aria, come nella previsione)</td><td>&ndash;</td></tr>
+        </table>
+        </div>
+        <div class="note-box">
+            Le soglie sono indicative e pensate per l'estate. D'inverno gli stessi valori significano meno: con aria fredda anche un CAPE di 200&ndash;300 J/kg
+            pu&ograve; dare rovesci e temporali (per esempio sul mare dopo una irruzione fredda). Gli indici vanno letti insieme, mai uno da solo.
+        </div>
+
+        <!-- ================================================================ -->
+        <h2 class="sec-title" id="vento">Il vento (aste a destra)</h2>
+        <p>
+            A destra del diagramma il vento &egrave; disegnato con le <dfn>aste</dfn> classiche dei sondaggi. L'asta parte dal pallino e <strong>punta da dove
+            viene il vento</strong> (un'asta verso sud-ovest = vento da sud-ovest, il libeccio). Le barbette alla fine indicano la velocit&agrave; in nodi:
+        </p>
+        <ul>
+            <li>mezza barbetta = 5 nodi (circa 9 km/h);</li>
+            <li>barbetta intera = 10 nodi (circa 19 km/h);</li>
+            <li>bandierina (triangolo) = 50 nodi (circa 93 km/h).</li>
+        </ul>
+        <p>
+            Accanto c'&egrave; la velocit&agrave; in km/h. Come il vento gira salendo dice se arriva aria calda (rotazione oraria) o fredda (antioraria):
+            vedi <a href="previsione.info.html#insieme">Leggere il quadro insieme</a> nella guida alla previsione.
+        </p>
+
+        <!-- ================================================================ -->
+        <h2 class="sec-title" id="tipici">Situazioni tipiche</h2>
+        <div class="tab-wrap">
+        <table class="info">
+            <tr><th>Aspetto del sondaggio</th><th>Situazione</th></tr>
+            <tr><td>Curva rossa che piega verso destra nei primi 500&ndash;1000 m, curva verde vicina alla rossa sotto e lontana sopra; nessun LFC</td>
+                <td><strong>Anticiclone con inversione</strong> (tipico d'inverno): aria ferma e fredda nelle valli, nebbie o nubi basse sotto l'inversione,
+                cielo sereno sopra; smog in pianura.</td></tr>
+            <tr><td>Grande area rossa, CIN piccolo, curve vicine nei bassi strati e secche in quota</td>
+                <td><strong>Pomeriggio instabile</strong>: cumuli che crescono rapidamente, temporali; l'EL indica fin dove arrivano.</td></tr>
+            <tr><td>Grande area rossa ma grande area blu sotto</td>
+                <td><strong>Instabilit&agrave; "tappata"</strong>: niente per ore, poi temporali improvvisi se la barriera cede.</td></tr>
+            <tr><td>Curve rossa e verde quasi sovrapposte su uno spessore di molti km</td>
+                <td><strong>Perturbazione</strong>: nubi spesse e pioggia continua; il vento di solito gira in senso orario salendo.</td></tr>
+            <tr><td>Curva verde lontanissima dalla rossa a tutte le quote</td>
+                <td><strong>Aria secca</strong> (spesso dopo una tramontana o sotto un forte anticiclone): sereno, grande escursione tra giorno e notte.</td></tr>
+        </table>
+        </div>
+
+        <!-- ================================================================ -->
+        <h2 class="sec-title" id="comandi">Comandi della pagina</h2>
+        <ul>
+            <li><strong>Fila delle ore</strong>: un sondaggio ogni 3 ore per le prossime 48 ore (ora italiana); si sceglie toccando l'ora.</li>
+            <li><strong>Ore passate</strong>: le prime 4 caselle, <span class="sw" style="background:#fdf3c4;border-color:#e6cf6b"></span>gialle come le ultime
+                24 ore del meteogramma, sono i sondaggi delle ultime 24 ore (00, 06, 12, 18 UTC). Non sono misure: sono
+                la ricostruzione del modello fatta con le corse pi&ugrave; recenti, cio&egrave; la sua miglior stima di com'era l'atmosfera. Nel riquadro degli
+                indici compare l'etichetta "passato". Servono a vedere com'&egrave; cambiata la situazione e a confrontarla con il tempo che c'&egrave; stato
+                (o con i sondaggi reali di Pratica di Mare e San Pietro Capofiume alle 00 e 12 UTC).</li>
+            <li><strong>Particella</strong>: dal suolo o mescolata 500 m (vedi <a href="#particella">sopra</a>).</li>
+            <li><strong>Sfondo</strong>: chiaro o scuro.</li>
+            <li><strong>Schermo intero</strong>: apre il diagramma a tutta pagina; "Esci da schermo intero" riporta qui.</li>
+            <li>Sul telefono il diagramma ha una larghezza minima per restare leggibile: si scorre col dito.</li>
+        </ul>
+
+        <!-- ================================================================ -->
+        <h2 class="sec-title" id="limiti">Limiti e note</h2>
+        <ul>
+            <li><strong>&Egrave; il modello, non una misura</strong>: il profilo &egrave; quello previsto da ECMWF sulla cella di circa 25 km, non un pallone lanciato da Simignano.</li>
+            <li><strong>Pochi livelli in basso</strong>: sotto i 1500 m ci sono solo il suolo, 925 e 850 hPa (il livello di 1000 hPa &egrave; quasi sempre sotto il suolo e
+                viene scartato). Le inversioni sottili e lo strato vicino al suolo risultano semplificati; un sondaggio reale ha centinaia di punti.</li>
+            <li><strong>CAPE e CIN</strong> sono sensibili ai pochi gradi dei bassi strati: un errore di 1&ndash;2 &deg;C al suolo pu&ograve; cambiarli molto.
+                Meglio guardare la tendenza nelle 48 ore che il singolo numero.</li>
+            <li><strong>Notti serene</strong>: il modello spesso sottostima il raffreddamento nei fondovalle (vedi la
+                <a href="previsione.info.html#limiti">guida alla previsione</a>); l'inversione reale pu&ograve; essere pi&ugrave; forte di quella disegnata.</li>
+            <li><strong>Particella mescolata</strong> non adatta con un'inversione vicino al suolo (vedi <a href="#particella">sopra</a>).</li>
+            <li><strong>Confronto con i sondaggi reali</strong>: i pi&ugrave; vicini sono Pratica di Mare (codice WMO 16245) e San Pietro Capofiume (16144),
+                consultabili per esempio su MeteoNetwork o sul sito dell'Universit&agrave; del Wyoming. Sono a 150&ndash;200 km: utili per la massa d'aria in quota,
+                meno per i bassi strati.</li>
+        </ul>
+
+    </main>
+
+    <!-- ====================================================================
+         JAVASCRIPT - toggle menu (come stat.info.html)
+         ==================================================================== -->
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var menuToggle = document.querySelector('.menu-toggle');
+        var submenu    = document.querySelector('.submenu');
+        var autoCloseTimer = null;
+
+        function openMenu() {
+            submenu.classList.add('active');
+            clearTimeout(autoCloseTimer);
+            autoCloseTimer = setTimeout(closeMenu, 5000);
+        }
+        function closeMenu() {
+            submenu.classList.remove('active');
+            clearTimeout(autoCloseTimer);
+            document.querySelectorAll('.submenu-item.has-sub.sub-active')
+                .forEach(function(el) { el.classList.remove('sub-active'); });
+        }
+
+        menuToggle.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (submenu.classList.contains('active')) closeMenu();
+            else openMenu();
+        });
+
+        document.addEventListener('click', function(e) {
+            if (!submenu.contains(e.target) && !menuToggle.contains(e.target)) closeMenu();
+        });
+
+        document.querySelectorAll('.submenu-item.has-sub').forEach(function(item) {
+            item.addEventListener('click', function(e) {
+                if (e.target.closest('.sub-submenu')) return;
+                e.stopPropagation();
+                clearTimeout(autoCloseTimer);
+                autoCloseTimer = setTimeout(closeMenu, 5000);
+                item.classList.toggle('sub-active');
+            });
+        });
+    });
+    </script>
+
+</body>
+</html>

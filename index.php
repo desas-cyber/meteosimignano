@@ -2,7 +2,9 @@
 /**
  * GALLERIA METEO SIMIGNANO — v3.1 (solo HTML statico, dati via JS fetch)
  *
- * Versione: 3.1 - Data: 2026-10-25
+ * Versione: 3.2 - Data: 2026-12-07
+ * 2026-12-07 v3.2: iframe tabella con data-aggiorna="live" (aggiornamento
+ *                  su nuovi dati gestito da aggiorna_dati_meteo.js 2.0)
  * 2026-10-25 v3.1: rimosso echo PHP di $mainImageDate in #date-label
  *                  (variabile non piu' definita dalla v3.0; il testo viene
  *                  scritto da renderMainDate() in aggiorna_galleria.js)
@@ -612,6 +614,7 @@ require_once __DIR__ . '/camera_config.php';
         </div>
         <iframe src="tabella_home_display.php" 
                 id="tabella-meteo-iframe"
+                data-aggiorna="live"
                 width="100%" 
                 height="200px" 
                 frameborder="0"

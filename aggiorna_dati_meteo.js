@@ -1,170 +1,203 @@
 /**
  * =============================================================================
- *  METEO IFRAME AUTO-REFRESH
+ *  AGGIORNAMENTO DATI - aggiorna_dati_meteo.js
+ *  Versione: 2.0 - 07/12/2026
+ *    2.0 (07/12/2026) Riscrittura: niente piu' reload alla cieca ogni 5 min.
+ *        Controlla api/versione_dati.php e ricarica solo gli iframe il cui
+ *        canale e' cambiato. Vale per tutte le pagine (data-aggiorna).
+ *    1.x  Reload periodico del solo iframe della home.
  * =============================================================================
  *
- *  Scopo
- *  -----
- *  Ricarica periodicamente l'iframe della tabella meteo, forzando il browser
- *  a non usare la cache (aggiunge un timestamp alla query string).
+ *  COME SI USA
+ *  -----------
+ *  Basta includere lo script e marcare gli iframe da tenere aggiornati:
  *
- *  Caratteristiche
- *  ---------------
- *  - Refresh iniziale a DOM pronto
- *  - Refresh automatico ogni N minuti (config)
- *  - Refresh quando la tab torna visibile (con soglia anti-spam)
- *  - Cache busting con parametro `?t=<epoch>`
- *  - API di controllo/esame su window.meteoIframe
+ *    <iframe src="tabella_home_display.php" data-aggiorna="live"></iframe>
+ *    <iframe src="tabella_stat_display.php" data-aggiorna="giornaliero pluvio"></iframe>
  *
- *  HTML atteso (uno dei due è sufficiente)
- *  --------------------------------------
- *    <iframe id="tabella-meteo-iframe"
- *            src="tabella_home_display.php"
- *            data-src="tabella_home_display.php"></iframe>
- *    <!-- oppure -->
- *    <div class="tabella-meteo">
- *      <iframe src="tabella_home_display.php"></iframe>
- *    </div>
+ *  Canali (vedi api/versione_dati.php): live, giornaliero, pluvio.
+ *  Un iframe puo' dipendere da piu' canali (separati da spazio).
+ *  Gli iframe SENZA data-aggiorna non vengono mai toccati.
  *
- *  Nota
- *  ----
- *  Se è presente l'attributo data-src, viene usato come base URL; altrimenti
- *  si ricava da `iframe.src` (senza querystring).
+ *  COSA FA
+ *  -------
+ *  1. All'avvio memorizza la versione corrente (non ricarica nulla).
+ *  2. Mentre la scheda e' visibile richiede la versione ogni
+ *     INTERVALLI_MS[canale] (il piu' breve fra i canali presenti in pagina).
+ *     Con la scheda nascosta il timer e' fermo: zero richieste.
+ *  3. Controlla subito quando: torni sulla scheda (visibilitychange),
+ *     la pagina viene ripescata dalla bfcache (pageshow), torna la rete
+ *     (online). Soglia anti-raffica: GAP_MIN_MS.
+ *  4. Se e' cambiato "oggi" -> ricarica la pagina intera.
+ *     Se e' cambiato un canale -> ricarica solo gli iframe di quel canale,
+ *     sull'URL in cui si trovano ADESSO (es. modalita' grafico resta tale),
+ *     con ?t= anti-cache e location.replace (non sporca la cronologia).
+ *
+ *  DEBUG DA CONSOLE
+ *  ----------------
+ *    meteoIframe.controlla()     controlla ora
+ *    meteoIframe.reload()        ricarica subito tutti gli iframe marcati
+ *    meteoIframe.versioni()      ultimo JSON ricevuto
+ *    meteoIframe.stop() / start()
+ *    window.dispatchEvent(new Event('meteo:refresh'))  come reload()
+ * =============================================================================
  */
+(function () {
+    'use strict';
 
-/* ============================================================================
- *  CONFIGURAZIONE
- * ========================================================================== */
+    /* ---------------- CONFIGURAZIONE ---------------- */
 
-/** Selettore per trovare l'iframe (id esplicito o fallback nel container) */
-const METEO_IFRAME_SELECTOR = '#tabella-meteo-iframe, .tabella-meteo iframe';
+    var URL_VERSIONE = 'api/versione_dati.php';
 
-/** Intervallo di refresh automatico (ms) — default 5 minuti */
-const METEO_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+    var INTERVALLI_MS = {
+        live:        60 * 1000,       // dati al minuto
+        giornaliero:  5 * 60 * 1000,  // ricalcolo notturno
+        pluvio:       5 * 60 * 1000   // import CFR
+    };
+    var INTERVALLO_DEFAULT_MS = 5 * 60 * 1000;
 
-/** Soglia minima fra refresh quando la tab torna visibile (ms) */
-const VISIBLE_REFRESH_MIN_GAP_MS = 30 * 1000; // 30 secondi
+    var GAP_MIN_MS = 30 * 1000;       // fra due controlli non forzati
 
+    /* ---------------- STATO ---------------- */
 
-/* ============================================================================
- *  STATO INTERNO (non modificare dall'esterno)
- * ========================================================================== */
+    var versioni        = null;   // ultimo JSON valido
+    var timerId         = null;
+    var attivo          = true;   // false dopo meteoIframe.stop()
+    var inCorso         = false;
+    var ultimoControllo = 0;
+    var ultimoReload    = 0;
 
-let _intervalId = null;
-let _lastRefreshAt = 0;
+    /* ---------------- HELPER ---------------- */
 
+    function iframeMarcati() {
+        return Array.prototype.slice.call(document.querySelectorAll('iframe[data-aggiorna]'));
+    }
 
-/* ============================================================================
- *  HELPER
- * ========================================================================== */
+    function canaliDi(fr) {
+        return (fr.getAttribute('data-aggiorna') || '').split(/\s+/).filter(Boolean);
+    }
 
-/** Trova l'iframe meteo nel DOM (o null se assente). */
-function getMeteoIframe() {
-  return document.querySelector(METEO_IFRAME_SELECTOR);
-}
+    function intervallo() {
+        var min = null;
+        iframeMarcati().forEach(function (fr) {
+            canaliDi(fr).forEach(function (c) {
+                var ms = INTERVALLI_MS[c] || INTERVALLO_DEFAULT_MS;
+                if (min === null || ms < min) min = ms;
+            });
+        });
+        return min || INTERVALLO_DEFAULT_MS;
+    }
 
-/** Restituisce l'URL base (senza query) da usare per il reload. */
-function getBaseSrc(iframe) {
-  const attr = iframe.getAttribute('data-src');
-  const current = iframe.src || '';
-  const base = (attr && attr.trim()) ? attr.trim() : current.split('?')[0];
-  return base;
-}
+    /** URL in cui l'iframe si trova ADESSO (non l'attributo src). */
+    function urlCorrente(fr) {
+        try {
+            var h = fr.contentWindow.location.href;
+            if (h && h !== 'about:blank') return h;
+        } catch (e) { /* cross-origin: non capita, ma per sicurezza */ }
+        return fr.src;
+    }
 
-/** Ritorna true se è passato abbastanza tempo dall’ultimo refresh. */
-function isPastMinGap(now) {
-  return now - _lastRefreshAt >= VISIBLE_REFRESH_MIN_GAP_MS;
-}
+    function conAntiCache(url) {
+        var u = new URL(url, window.location.href);
+        u.searchParams.set('t', Date.now());
+        return u.href;
+    }
 
+    function ricaricaIframe(fr) {
+        var nuovo = conAntiCache(urlCorrente(fr));
+        try {
+            fr.contentWindow.location.replace(nuovo);   // niente voce in cronologia
+        } catch (e) {
+            fr.src = nuovo;
+        }
+        ultimoReload = Date.now();
+    }
 
-/* ============================================================================
- *  API PRINCIPALI
- * ========================================================================== */
+    function ricaricaTutti() {
+        iframeMarcati().forEach(ricaricaIframe);
+    }
 
-/**
- * Ricarica l'iframe meteo forzando un cache busting (?t=epoch).
- * @param {string} [reason='manual'] Motivo del reload (solo per logging).
- */
-function reloadIframeMeteo(reason = 'manual') {
-  const iframe = getMeteoIframe();
-  if (!iframe) {
-    console.warn('⚠️ [meteo] Iframe non trovato → reload annullato');
-    return;
-  }
+    /* ---------------- CONTROLLO VERSIONE ---------------- */
 
-  const base = getBaseSrc(iframe);
-  if (!base) {
-    console.warn('⚠️ [meteo] Base URL non determinabile → reload annullato');
-    return;
-  }
+    function applica(nuovo) {
+        var vecchio = versioni;
+        versioni = nuovo;
+        if (!vecchio) return;                          // primo giro: solo memorizza
 
-  const url = `${base}?t=${Date.now()}`;
-  iframe.src = url;
-  _lastRefreshAt = Date.now();
+        if (vecchio.oggi && nuovo.oggi && vecchio.oggi !== nuovo.oggi) {
+            window.location.reload();                  // cambio giorno
+            return;
+        }
 
-  //console.log(`🔄 [meteo] Iframe ricaricato (${reason}) → ${url}`);
-}
+        var cambiati = Object.keys(nuovo.canali).filter(function (k) {
+            var a = vecchio.canali ? vecchio.canali[k] : null;
+            var b = nuovo.canali[k];
+            return a != null && b != null && a !== b;  // null = errore -> ignora
+        });
+        if (!cambiati.length) return;
 
-/** Avvia il refresh periodico (se non già attivo). */
-function startMeteoAutoRefresh() {
-  if (_intervalId != null) {
-    console.log('ℹ️ [meteo] Auto-refresh già attivo');
-    return;
-  }
-  _intervalId = setInterval(reloadIframeMeteo, METEO_REFRESH_INTERVAL_MS);
-  //console.log(`▶️ [meteo] Auto-refresh avviato ogni ${METEO_REFRESH_INTERVAL_MS / 1000}s`);
-}
+        iframeMarcati().forEach(function (fr) {
+            var tocca = canaliDi(fr).some(function (c) { return cambiati.indexOf(c) !== -1; });
+            if (tocca) ricaricaIframe(fr);
+        });
+    }
 
-/** Ferma il refresh periodico (se attivo). */
-function stopMeteoAutoRefresh() {
-  if (_intervalId != null) {
-    clearInterval(_intervalId);
-    _intervalId = null;
-    console.log('⏹️ [meteo] Auto-refresh fermato');
-  }
-}
+    function controlla(forza) {
+        if (inCorso || !iframeMarcati().length) return;
+        var ora = Date.now();
+        if (!forza && ora - ultimoControllo < GAP_MIN_MS) return;
 
+        inCorso = true;
+        ultimoControllo = ora;
 
-/* ============================================================================
- *  BOOTSTRAP (eventi pagina)
- * ========================================================================== */
+        function fine() { inCorso = false; programma(); }
 
-/** Refresh iniziale quando il DOM è pronto. */
-document.addEventListener('DOMContentLoaded', () => {
-  reloadIframeMeteo('dom-loaded');  // primo popolamento
-  startMeteoAutoRefresh();          // avvia timer periodico
-});
+        fetch(URL_VERSIONE + '?t=' + ora, { cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (j) { if (j && j.canali) applica(j); })
+            .then(fine, fine);                         // errori di rete: si riprova al giro dopo
+    }
 
-/**
- * Se la pagina torna visibile, esegue un refresh (con soglia anti-spam).
- * Utile se la tab è rimasta inattiva a lungo.
- */
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return;
-  const now = Date.now();
-  if (isPastMinGap(now)) {
-    reloadIframeMeteo('tab-visible');
-  }
-});
+    function programma() {
+        clearTimeout(timerId);
+        timerId = null;
+        if (!attivo || document.hidden) return;        // scheda nascosta: timer fermo
+        timerId = setTimeout(function () { controlla(true); }, intervallo());
+    }
 
+    /* ---------------- EVENTI ---------------- */
 
-/* ============================================================================
- *  API DEBUG PUBBLICA (comoda dalla console)
- *    - window.meteoIframe.reload()         // forza un reload ora
- *    - window.meteoIframe.start()          // avvia auto-refresh
- *    - window.meteoIframe.stop()           // ferma auto-refresh
- *    - window.meteoIframe.isRunning()      // true/false
- *    - window.meteoIframe.lastRefreshAt()  // timestamp ms ultimo refresh
- *    - window.dispatchEvent(new Event('meteo:refresh')) // forza reload via evento
- * ========================================================================== */
+    document.addEventListener('visibilitychange', function () {
+        if (!attivo) return;
+        if (document.hidden) { clearTimeout(timerId); timerId = null; return; }
+        controlla(false);
+    });
 
-window.meteoIframe = {
-  reload: reloadIframeMeteo,
-  start: startMeteoAutoRefresh,
-  stop: stopMeteoAutoRefresh,
-  isRunning: () => _intervalId !== null,
-  lastRefreshAt: () => _lastRefreshAt
-};
+    window.addEventListener('pageshow', function (e) {
+        if (attivo && e.persisted) controlla(true);    // ripescata dalla bfcache
+    });
 
-/** Event-driven refresh opzionale: dispatcha 'meteo:refresh' per ricaricare. */
-window.addEventListener('meteo:refresh', () => reloadIframeMeteo('custom-event'));
+    window.addEventListener('online', function () {
+        if (attivo) controlla(false);
+    });
+
+    window.addEventListener('meteo:refresh', ricaricaTutti);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { controlla(true); });
+    } else {
+        controlla(true);
+    }
+
+    /* ---------------- API DEBUG (compatibile con la 1.x) ---------------- */
+
+    window.meteoIframe = {
+        controlla:     function () { controlla(true); },
+        reload:        ricaricaTutti,
+        start:         function () { attivo = true; controlla(true); },
+        stop:          function () { attivo = false; clearTimeout(timerId); timerId = null; },
+        isRunning:     function () { return attivo && timerId !== null; },
+        lastRefreshAt: function () { return ultimoReload; },
+        versioni:      function () { return versioni; }
+    };
+})();

@@ -1,7 +1,9 @@
 <?php
 /**
  * STATISTICHE PLUVIOMETRICHE - pluvio_stat_display.php
- * Versione 1.1 - 14/11/2026
+ * Versione 1.2 - 07/12/2026
+ *   1.2 (07/12/2026) iframe con data-aggiorna="pluvio": si ricaricano da soli
+ *       quando cambiano i dati (aggiorna_dati_meteo.js 2.0).
  *   1.1 (14/11/2026) Nuovo blocco "Tendenza della pioggia (Theil-Sen)"
  *       (grafico4_pluvio_display.php, iframe stat-iframe-pluvio4), inserito
  *       prima delle sequenze secche e piovose.
@@ -204,6 +206,7 @@
                     </div>
                     <iframe src="tuo_file.php"
                             id="stat-iframe-pluvioN"
+                            data-aggiorna="pluvio"
                             width="100%"
                             frameborder="0"></iframe>
                 </div>
@@ -223,6 +226,7 @@
             <div id="placeholder-pluvio1" class="stat-table-placeholder">Caricamento dati...</div>
             <iframe src="grafico_pluvio_display.php"
                     id="stat-iframe-pluvio1"
+                    data-aggiorna="pluvio"
                     width="100%"
                     frameborder="0"
                     title="Cumulato mm e giorni pioggia"></iframe>
@@ -236,6 +240,7 @@
             <div id="placeholder-pluvio2" class="stat-table-placeholder">Caricamento dati...</div>
             <iframe src="grafico2_pluvio_display.php"
                     id="stat-iframe-pluvio2"
+                    data-aggiorna="pluvio"
                     width="100%"
                     frameborder="0"
                     title="Siccità: SPI-3 e SPI-6"></iframe>
@@ -250,6 +255,7 @@
             <div id="placeholder-pluvio4" class="stat-table-placeholder">Caricamento dati...</div>
             <iframe src="grafico4_pluvio_display.php"
                     id="stat-iframe-pluvio4"
+                    data-aggiorna="pluvio"
                     width="100%"
                     frameborder="0"
                     title="Tendenza della pioggia (Theil-Sen)"></iframe>
@@ -263,6 +269,7 @@
             <div id="placeholder-pluvio3" class="stat-table-placeholder">Caricamento dati...</div>
             <iframe src="grafico3_pluvio_display.php"
                     id="stat-iframe-pluvio3"
+                    data-aggiorna="pluvio"
                     width="100%"
                     frameborder="0"
                     title="Sequenze secche e piovose"></iframe>

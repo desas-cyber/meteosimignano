@@ -3,7 +3,9 @@
  * STATISTICHE METEO SIMIGNANO - stat_display.php
  * Pagina statistiche: header + immagine principale + tabelle modulari impilabili
  * Struttura analoga a index.php, senza galleria ne tabella_home_display
- * Versione: 1.1 - 2026-11-29
+ * Versione: 1.2 - 2026-12-07
+ *   - 1.2: iframe con data-aggiorna (giornaliero/pluvio): si ricaricano da soli
+ *          quando cambiano i dati (aggiorna_dati_meteo.js 2.0)
  *   - 1.1: tornaTabella accetta srcRitorno (tabella stat2 con i parametri di partenza)
  */
 require_once __DIR__ . '/camera_config.php';
@@ -316,6 +318,7 @@ if (!isset($mainImageDate)) {
                     </div>
                     <iframe src="tuo_file.php"
                             id="stat-iframe-tabN"
+                            data-aggiorna="giornaliero pluvio"
                             height="300px"
                             frameborder="0"></iframe>
                 </div>
@@ -338,6 +341,7 @@ if (!isset($mainImageDate)) {
             <div id="placeholder-tab1" class="stat-table-placeholder">Caricamento dati...</div>
             <iframe src="tabella_stat_display.php"
                     id="stat-iframe-tab1"
+                    data-aggiorna="giornaliero pluvio"
                     width="100%"
                     frameborder="0"
                     title="Statistiche mensili"></iframe>
@@ -351,6 +355,7 @@ if (!isset($mainImageDate)) {
             <div id="placeholder-tab2" class="stat-table-placeholder">Caricamento dati...</div>
             <iframe src="tabella_stat2_display.php"
                     id="stat-iframe-tab2"
+                    data-aggiorna="giornaliero pluvio"
                     width="100%"
                     frameborder="0"
                     title="Soglie termiche"></iframe>
@@ -364,6 +369,7 @@ if (!isset($mainImageDate)) {
                 <div id="placeholder-tab3bis" class="stat-table-placeholder">Caricamento dati...</div>
                 <iframe src="tabella_stat_3bis_display.php"
                         id="stat-iframe-tab3bis"
+                        data-aggiorna="pluvio"
                         width="100%"
                         frameborder="0"
                         title="Pioggia rispetto al clima"></iframe>
@@ -377,6 +383,7 @@ if (!isset($mainImageDate)) {
                         <div id="placeholder-tab3" class="stat-table-placeholder">Caricamento dati...</div>
                         <iframe src="tabella_stat3_display.php"
                                 id="stat-iframe-tab3"
+                                data-aggiorna="giornaliero pluvio"
                                 width="100%"
                                 frameborder="0"
                                 title="Record pioggia"></iframe>

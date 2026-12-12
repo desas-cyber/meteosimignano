@@ -1,16 +1,15 @@
 <?php
 /**
  * PREVISIONE SEMPLICE METEO SIMIGNANO - previsione_display_sempl.php
- * Versione 1.5 - 2026-11-16
+ * Versione 1.3 - 2026-12-09
  * Storico:
  *   1.0  2026-10-26  Prima versione, copia di previsione_display.php 1.4: stesso header, menu, immagine e spinner;
  *                    l'iframe mostra la previsione semplice dei prossimi 4 giorni
  *                    (https://test.meteosimignano.it/previsione_semplice.php), largo fino a 1200 px
  *   1.1  2026-10-26  "Schermo intero" si apre nella stessa scheda (prima in una nuova scheda, dove Torna indietro non funzionava)
  *   1.2  2026-10-27  "Schermo intero" passa ?torna= con l'indirizzo di questa pagina (funziona anche nel sito di prova)
- *   1.3  2026-11-15  Pulsante rinominato "Versione tecnica 48h"
- *   1.4  2026-11-15  Pulsante "Mappe Italia" (mappa_italia.php sul server di casa) accanto agli altri
- *   1.5  2026-11-16  "Mappe Italia" passa ?torna= come "Schermo intero": "Esci dalle mappe" torna a questa pagina
+ *   1.3  2026-12-09  Pulsanti come in previsione_display.php: aggiunti "Radiosondaggio" e "Mappe Italia", tutti della stessa
+ *                    larghezza (sotto i 900 px due per riga)
  *
  * L'altezza dell'iframe si adatta da sola: la pagina interna la comunica con postMessage.
  */
@@ -24,9 +23,6 @@ if (!isset($mainImageDate)) {
 // Pagina mostrata nell'iframe (server di casa) e origine ammessa per i messaggi di ridimensionamento
 $ENS_URL     = 'https://test.meteosimignano.it/previsione_semplice.php';    // previsione semplice, 4 giorni
 $ENS_ORIGINE = 'https://test.meteosimignano.it';
-$MAPPE_URL   = 'https://test.meteosimignano.it/mappa_italia.php';      // mappe dell'Italia (pulsante Mappe Italia)
-// indirizzo di questa pagina, passato con ?torna= a schermo intero e mappe: i loro pulsanti di uscita tornano qui
-$TORNA = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . strtok($_SERVER['REQUEST_URI'], '?');
 ?>
 <!DOCTYPE html>
 <html lang="it">
@@ -183,6 +179,19 @@ $TORNA = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : '
             transition: all 0.2s ease;
         }
 
+        /* pulsanti tutti della stessa larghezza (quella del piu' lungo); sotto i 900 px due per riga, larghi uguali */
+        .pulsanti {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: 1fr;
+            gap: 6px;
+            flex: 0 0 auto;      /* non si restringe: cosi' tutte le colonne restano larghe come il pulsante piu' lungo */
+        }
+        @media (max-width: 899px) {
+            .stat-section-header { flex-wrap: wrap; }
+            .pulsanti { grid-auto-flow: row; grid-template-columns: 1fr 1fr; width: 100%; }
+        }
+
         .stat-section-cta:hover {
             border-color: red;
             color: red;
@@ -316,9 +325,10 @@ $TORNA = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : '
         <!-- PREVISIONE SEMPLICE (pagina del server di casa, in iframe) -->
         <div class="stat-section-header">
             <h2 class="stat-section-title">Il tempo nei prossimi 4 giorni</h2>
-            <div style="display:flex; gap:6px;">
-                <a href="previsione_display.php" class="stat-section-cta">Versione tecnica 48h</a>
-                <a href="<?php echo htmlspecialchars($MAPPE_URL . '?torna=' . rawurlencode($TORNA)); ?>" class="stat-section-cta">Mappe Italia</a>
+            <div class="pulsanti">
+                <a href="previsione_display.php" class="stat-section-cta">Versione tecnica</a>
+                <a href="radiosondaggio_siena.php" class="stat-section-cta">Radiosondaggio</a>
+                <a href="https://test.meteosimignano.it/mappa_italia.php" class="stat-section-cta">Mappe Italia</a>
                 <a href="<?php echo htmlspecialchars($ENS_URL . '?torna=' . rawurlencode((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . strtok($_SERVER['REQUEST_URI'], '?'))); ?>" class="stat-section-cta">&#8599;&nbsp;Schermo intero</a>
             </div>
         </div>

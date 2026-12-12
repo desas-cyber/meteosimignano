@@ -45,7 +45,7 @@
                     <div class="sub-submenu">
                         <a href="previsione_display.php" class="submenu-item" target="_blank">Tecniche: 48 h</a>
                         <a href="previsione_display_sempl.php" class="submenu-item" target="_blank">Sempice: 96 h</a>
-                        <a href="https://www.lineameteo.it/modelli_hr.php" class="submenu-item" target="_blank">Mappe (lineameteo.it)</a>
+                        <a href="radiosondaggio_siena.php" class="submenu-item" target="_blank">Radiosondaggio (sim)</a>
                     </div>
                 </div>
 <?php if (!empty($menu_voce_admin)): ?>
