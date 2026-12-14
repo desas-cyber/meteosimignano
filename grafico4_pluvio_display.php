@@ -2,7 +2,9 @@
 /**
  * ============================================================================
  * TENDENZA DELLA PIOGGIA (THEIL-SEN) - grafico4_pluvio_display.php
- * Versione 1.0 - 14/11/2026
+ * Versione 1.1 - 12/12/2026
+ *   1.1 (12/12/2026) Header Cache-Control: no-store, la pagina non viene
+ *       salvata dal browser (iframe sempre fresco, anche a scheda riattivata).
  * ============================================================================
  * Iframe di pluvio_stat_display.php (blocco "Tendenza della pioggia").
  * Stessa impostazione del confronto Theil-Sen di grafico_termo_display.php.
@@ -32,6 +34,11 @@
  * Comunicazione con la pagina contenitore via postMessage (action: resize).
  * iframeId: stat-iframe-pluvio4
  */
+
+// Il browser non deve salvare questa pagina: e' mostrata in un iframe e deve
+// essere sempre fresca (anche quando Chrome riattiva la scheda o ripristina
+// le schede). Va inviata PRIMA di qualsiasi require o output.
+header('Cache-Control: no-store, max-age=0');
 
 ini_set('display_errors', 0);
 error_reporting(0);

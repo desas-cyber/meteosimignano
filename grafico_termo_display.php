@@ -3,9 +3,11 @@
  * ============================================================================
  * STATISTICA TERMICA (STI) - grafico_termo_display.php
  * ============================================================================
- * Versione: 1.8 - 15/11/2026
+ * Versione: 1.9 - 12/12/2026
  *
  * Storico versioni:
+ *   1.9 (12/12/2026) Header Cache-Control: no-store, la pagina non viene
+ *       salvata dal browser (iframe sempre fresco, anche a scheda riattivata).
  *   1.8 (15/11/2026) Clima mese per mese: selettore dell'anno (menu e frecce),
  *       intestazione a due righe con quattro colonne nuove: massima e minima
  *       assoluta del mese nell'anno scelto (con il giorno) e record assoluti
@@ -71,6 +73,11 @@
  * Comunicazione con la pagina contenitore via postMessage (action: resize).
  * iframeId: stat-iframe-termo1..4, uno per sezione (vedi $SEZIONI)
  */
+
+// Il browser non deve salvare questa pagina: e' mostrata in un iframe e deve
+// essere sempre fresca (anche quando Chrome riattiva la scheda o ripristina
+// le schede). Va inviata PRIMA di qualsiasi require o output.
+header('Cache-Control: no-store, max-age=0');
 
 ini_set('display_errors', 0);
 error_reporting(0);

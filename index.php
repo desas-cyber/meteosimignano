@@ -1,4 +1,5 @@
 <?php
+header('Cache-Control: no-store, max-age=0');
 /**
  * GALLERIA METEO SIMIGNANO — v3.1 (solo HTML statico, dati via JS fetch)
  *
@@ -17,10 +18,7 @@ require_once __DIR__ . '/camera_config.php';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=0.98, maximum-scale=5.0, user-scalable=yes">
     
-    <!-- 🔧 ANTI-CACHE per Safari mobile -->
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <meta http-equiv="Pragma" content="no-cache">
-    <meta http-equiv="Expires" content="0">
+    
     
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <title>MeteoSimignano - Galleria Webcam</title>

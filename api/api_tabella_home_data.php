@@ -6,7 +6,7 @@
  * TABELLA HOME - DATA LAYER
  * ============================================================================
  * 
- * RESPONSABILITà€:
+ * RESPONSABILITà:
  * - Recupera TUTTI i dati meteo dal database
  * - Calcola trend e delta
  * - Integra dati astronomici (luna/sole)
@@ -17,6 +17,21 @@
  * - metadata: timestamp, status, alerts
  * - rows: array di righe per la tabella
  * - raw_data: dati grezzi per API/export
+ *
+ * VERSIONE 2.1 - 2026-12-13
+ * - getMeteoData(): le 22 condizioni DATE(data_ora) = :today / :yesterday
+ *   sostituite con range data_ora >= ini AND data_ora < fine, cosi' MySQL usa
+ *   l'indice uniq_data_ora invece di leggere tutta la tabella (lentezza Netsons).
+ *
+ * VERSIONE 2.2 - 2026-12-13
+ * - getMeteoData(): le 11 sotto-query MAX/MIN di oggi (9) e ieri (2) sostituite
+ *   da due tabelle derivate 'oggi' e 'ieri' (una lettura per giorno).
+ * - Commento HTML con la durata della query (microtime), da togliere poi.
+ *
+ * VERSIONE 2.3 - 2026-12-13
+ * - Vento (media 15', max media 15' 24h e suo orario): l'ultimo data_ora con
+ *   vento valido si legge prima, con una query a ritroso sull'indice, e si passa
+ *   come parametro :wind_last_a/b/c invece di 3 MAX(data_ora) a tabella intera.
  */
 
 
@@ -76,9 +91,7 @@ SELECT
 
   -- MEDIA DEL VENTO ultimi 15 min (mobile)
   (SELECT AVG(vento_kmh)
- FROM $table WHERE vento_kmh IS NOT NULL AND data_ora >= (SELECT MAX(data_ora) FROM $table
-     WHERE vento_kmh IS NOT NULL
-   ) - INTERVAL 15 MINUTE
+ FROM $table WHERE vento_kmh IS NOT NULL AND data_ora >= :wind_last_a - INTERVAL 15 MINUTE
 ) AS wind_avg_15m,
 
    -- VALORI 24H FA (per delta)
@@ -163,38 +176,38 @@ SELECT
 ) AS press_3h_ago,
 
   -- MAX/MIN OGGI
-  (SELECT MAX(temperatura_C) FROM $table WHERE temperatura_C IS NOT NULL AND DATE(data_ora) = :today) AS temp_max_today,
-  (SELECT MIN(temperatura_C) FROM $table WHERE temperatura_C IS NOT NULL AND DATE(data_ora) = :today) AS temp_min_today,
-  (SELECT MAX(umidita_RH)    FROM $table WHERE umidita_RH    IS NOT NULL AND DATE(data_ora) = :today) AS hr_max_today,
-  (SELECT MIN(umidita_RH)    FROM $table WHERE umidita_RH    IS NOT NULL AND DATE(data_ora) = :today) AS hr_min_today,
-  (SELECT MAX(dew_point_C)   FROM $table WHERE dew_point_C   IS NOT NULL AND DATE(data_ora) = :today) AS dew_max_today,
-  (SELECT MIN(dew_point_C)   FROM $table WHERE dew_point_C   IS NOT NULL AND DATE(data_ora) = :today) AS dew_min_today,
-  (SELECT MAX(pressione_hPa) FROM $table WHERE pressione_hPa IS NOT NULL AND DATE(data_ora) = :today) AS press_max_today,
-  (SELECT MIN(pressione_hPa) FROM $table WHERE pressione_hPa IS NOT NULL AND DATE(data_ora) = :today) AS press_min_today,
-  (SELECT MAX(vento_kmh)      FROM $table WHERE vento_kmh      IS NOT NULL AND DATE(data_ora) = :today) AS wind_max_today,
+  oggi.temp_max_today AS temp_max_today,
+  oggi.temp_min_today AS temp_min_today,
+  oggi.hr_max_today AS hr_max_today,
+  oggi.hr_min_today AS hr_min_today,
+  oggi.dew_max_today AS dew_max_today,
+  oggi.dew_min_today AS dew_min_today,
+  oggi.press_max_today AS press_max_today,
+  oggi.press_min_today AS press_min_today,
+  oggi.wind_max_today AS wind_max_today,
 
   -- MAX/MIN IERI (per confronto)
-  (SELECT MAX(temperatura_C) FROM $table WHERE temperatura_C IS NOT NULL AND DATE(data_ora) = :yesterday) AS temp_max_yesterday,
-  (SELECT MIN(temperatura_C) FROM $table WHERE temperatura_C IS NOT NULL AND DATE(data_ora) = :yesterday) AS temp_min_yesterday,
+  ieri.temp_max_yesterday AS temp_max_yesterday,
+  ieri.temp_min_yesterday AS temp_min_yesterday,
 
   -- ORA MAX/MIN IERI (HH:MM)
-  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE temperatura_C IS NOT NULL AND DATE(data_ora) = :yesterday ORDER BY temperatura_C DESC, data_ora ASC  LIMIT 1) AS temp_max_time_ieri,
-  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE temperatura_C IS NOT NULL AND DATE(data_ora) = :yesterday ORDER BY temperatura_C ASC,  data_ora ASC  LIMIT 1) AS temp_min_time_ieri,
+  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE temperatura_C IS NOT NULL AND data_ora >= :yday_ini AND data_ora < :yday_fine ORDER BY temperatura_C DESC, data_ora ASC  LIMIT 1) AS temp_max_time_ieri,
+  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE temperatura_C IS NOT NULL AND data_ora >= :yday_ini AND data_ora < :yday_fine ORDER BY temperatura_C ASC,  data_ora ASC  LIMIT 1) AS temp_min_time_ieri,
 
   -- ORA MAX/MIN OGGI (HH:MM)
-  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE temperatura_C IS NOT NULL AND DATE(data_ora) = :today ORDER BY temperatura_C DESC, data_ora ASC  LIMIT 1) AS temp_max_time,
-  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE temperatura_C IS NOT NULL AND DATE(data_ora) = :today ORDER BY temperatura_C ASC,  data_ora ASC  LIMIT 1) AS temp_min_time,
+  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE temperatura_C IS NOT NULL AND data_ora >= :today_ini AND data_ora < :today_fine ORDER BY temperatura_C DESC, data_ora ASC  LIMIT 1) AS temp_max_time,
+  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE temperatura_C IS NOT NULL AND data_ora >= :today_ini AND data_ora < :today_fine ORDER BY temperatura_C ASC,  data_ora ASC  LIMIT 1) AS temp_min_time,
 
-  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE umidita_RH    IS NOT NULL AND DATE(data_ora) = :today ORDER BY umidita_RH DESC,   data_ora ASC  LIMIT 1) AS hr_max_time,
-  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE umidita_RH    IS NOT NULL AND DATE(data_ora) = :today ORDER BY umidita_RH ASC,    data_ora ASC  LIMIT 1) AS hr_min_time,
+  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE umidita_RH    IS NOT NULL AND data_ora >= :today_ini AND data_ora < :today_fine ORDER BY umidita_RH DESC,   data_ora ASC  LIMIT 1) AS hr_max_time,
+  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE umidita_RH    IS NOT NULL AND data_ora >= :today_ini AND data_ora < :today_fine ORDER BY umidita_RH ASC,    data_ora ASC  LIMIT 1) AS hr_min_time,
 
-  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE dew_point_C   IS NOT NULL AND DATE(data_ora) = :today ORDER BY dew_point_C DESC,  data_ora ASC  LIMIT 1) AS dew_point_max_time,
-  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE dew_point_C   IS NOT NULL AND DATE(data_ora) = :today ORDER BY dew_point_C ASC,   data_ora ASC  LIMIT 1) AS dew_point_min_time,
+  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE dew_point_C   IS NOT NULL AND data_ora >= :today_ini AND data_ora < :today_fine ORDER BY dew_point_C DESC,  data_ora ASC  LIMIT 1) AS dew_point_max_time,
+  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE dew_point_C   IS NOT NULL AND data_ora >= :today_ini AND data_ora < :today_fine ORDER BY dew_point_C ASC,   data_ora ASC  LIMIT 1) AS dew_point_min_time,
 
-  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE pressione_hPa IS NOT NULL AND DATE(data_ora) = :today ORDER BY pressione_hPa DESC, data_ora ASC  LIMIT 1) AS press_max_time,
-  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE pressione_hPa IS NOT NULL AND DATE(data_ora) = :today ORDER BY pressione_hPa ASC,  data_ora ASC  LIMIT 1) AS press_min_time,
+  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE pressione_hPa IS NOT NULL AND data_ora >= :today_ini AND data_ora < :today_fine ORDER BY pressione_hPa DESC, data_ora ASC  LIMIT 1) AS press_max_time,
+  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE pressione_hPa IS NOT NULL AND data_ora >= :today_ini AND data_ora < :today_fine ORDER BY pressione_hPa ASC,  data_ora ASC  LIMIT 1) AS press_min_time,
 
-  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE vento_kmh     IS NOT NULL AND DATE(data_ora) = :today ORDER BY vento_kmh DESC, data_ora ASC  LIMIT 1) AS wind_max_time,
+  (SELECT DATE_FORMAT(data_ora, '%H:%i') FROM $table WHERE vento_kmh     IS NOT NULL AND data_ora >= :today_ini AND data_ora < :today_fine ORDER BY vento_kmh DESC, data_ora ASC  LIMIT 1) AS wind_max_time,
 
   -- MAX della MEDIA 15' (bucket fissi) nella giornata corrente
   (
@@ -203,11 +216,7 @@ SELECT
     SELECT AVG(vento_kmh) AS wind_avg_15m
     FROM $table
     WHERE vento_kmh IS NOT NULL
-      AND data_ora >= (
-        SELECT MAX(data_ora)
-        FROM $table
-        WHERE vento_kmh IS NOT NULL
-      ) - INTERVAL 24 HOUR
+      AND data_ora >= :wind_last_b - INTERVAL 24 HOUR
     GROUP BY HOUR(data_ora), FLOOR(MINUTE(data_ora) / 15)
     HAVING COUNT(vento_kmh) > 0
   ) t1
@@ -229,11 +238,7 @@ FROM (
     AVG(vento_kmh) AS wind_avg_15m
   FROM $table
   WHERE vento_kmh IS NOT NULL
-    AND data_ora >= (
-      SELECT MAX(data_ora)
-      FROM $table
-      WHERE vento_kmh IS NOT NULL
-    ) - INTERVAL 24 HOUR
+    AND data_ora >= :wind_last_c - INTERVAL 24 HOUR
   GROUP BY
     DATE(data_ora),
     HOUR(data_ora),
@@ -242,10 +247,42 @@ FROM (
   LIMIT 1
 ) t2
  ) AS wind_avg_max_time
+
+-- v2.2: MAX/MIN di oggi e di ieri letti una sola volta per giorno
+-- (MAX/MIN ignorano i NULL; senza GROUP BY restituiscono sempre 1 riga)
+FROM (
+  SELECT
+    MAX(temperatura_C) AS temp_max_today,
+    MIN(temperatura_C) AS temp_min_today,
+    MAX(umidita_RH) AS hr_max_today,
+    MIN(umidita_RH) AS hr_min_today,
+    MAX(dew_point_C) AS dew_max_today,
+    MIN(dew_point_C) AS dew_min_today,
+    MAX(pressione_hPa) AS press_max_today,
+    MIN(pressione_hPa) AS press_min_today,
+    MAX(vento_kmh) AS wind_max_today
+  FROM $table
+  WHERE data_ora >= :today_ini AND data_ora < :today_fine
+) AS oggi
+CROSS JOIN (
+  SELECT
+    MAX(temperatura_C) AS temp_max_yesterday,
+    MIN(temperatura_C) AS temp_min_yesterday
+  FROM $table
+  WHERE data_ora >= :yday_ini AND data_ora < :yday_fine
+) AS ieri
 ";
 
     
+    $t_query_ini = microtime(true); // v2.2: misura durata query
     try {
+        // v2.3: ultimo istante con vento valido, letto a ritroso sull'indice
+        // (prima era MAX(data_ora) WHERE vento_kmh IS NOT NULL dentro la query:
+        //  3 sotto-query che leggevano tutta la tabella, 2 volte ciascuna)
+        $stmt_w = $pdo->query("SELECT data_ora FROM $table WHERE vento_kmh IS NOT NULL ORDER BY data_ora DESC LIMIT 1");
+        $wind_last = $stmt_w->fetchColumn();
+        if ($wind_last === false) { $wind_last = null; }
+
         $stmt = $pdo->prepare($sql);
         $stmt->execute([
     ':now_24h_ago' => $now_24h_ago,           // Mantiene la vecchia
@@ -259,10 +296,18 @@ FROM (
     ':now_3h_plus' => $now_3h_plus,
     ':now_3h_minus' => $now_3h_minus,
     ':now_3h_center' => $now_3h_center,
-    ':today' => $today,
-    ':yesterday' => $yesterday
+    // v2.1: range su data_ora (usa l'indice uniq_data_ora) al posto di DATE(data_ora)
+    ':today_ini'  => $today . ' 00:00:00',
+    ':today_fine' => date('Y-m-d', strtotime($today . ' +1 day')) . ' 00:00:00',
+    ':yday_ini'   => $yesterday . ' 00:00:00',
+    ':yday_fine'  => $today . ' 00:00:00',
+    ':wind_last_a' => $wind_last,
+    ':wind_last_b' => $wind_last,
+    ':wind_last_c' => $wind_last
 ]);
         $raw = $stmt->fetch(PDO::FETCH_ASSOC);
+        // v2.2: durata visibile con 'Visualizza sorgente' (togliere quando non serve)
+        echo "<!-- getMeteoData query: " . round(microtime(true) - $t_query_ini, 3) . " s -->\n";
     } catch (PDOException $e) {
         error_log("Errore getMeteoData: " . $e->getMessage());
         return createErrorResponse("Errore database: " . $e->getMessage());
@@ -404,7 +449,9 @@ FROM (
         [
             'type' => 'data',
             'label' => 'Alba / Tramonto',
-            'value' => $astro['sunrise'] . ' / ' . $astro['sunset'],
+            'value' => '<span class="riquadro-dati" title="Ore di alba e tramonto lungo l\'anno"'
+                     . ' onclick="window.location.href=\'grafico_alba_tramonto_display.php\';">'
+                     . $astro['sunrise'] . ' / ' . $astro['sunset'] . '</span>',
             'note' => renderSunIcons(),
             'separator' => false,
             /*'interactive' => [

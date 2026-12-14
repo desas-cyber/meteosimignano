@@ -2,7 +2,9 @@
 /**
  * ============================================================================
  * TABELLA SOGLIE TERMICHE - DISPLAY LAYER
- * Versione: 2.2 - 2026-11-29
+ * Versione: 2.3 - 2026-12-12
+ *   - 2.3: Header Cache-Control: no-store, la pagina non viene
+ *          salvata dal browser (iframe sempre fresco, anche a scheda riattivata)
  *   - 2.2: pulsante istogramma (&#128202;) accanto alla soglia -> grafico_stat2_isto_display.php
  * ============================================================================
  * Tabella unica, due righe per soglia:
@@ -17,6 +19,11 @@
  *   ?custom_op=>=|>|<=|<
  *   ?custom_val=NUM
  */
+
+// Il browser non deve salvare questa pagina: e' mostrata in un iframe e deve
+// essere sempre fresca (anche quando Chrome riattiva la scheda o ripristina
+// le schede). Va inviata PRIMA di qualsiasi require o output.
+header('Cache-Control: no-store, max-age=0');
 
 ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);

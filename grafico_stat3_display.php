@@ -18,10 +18,17 @@
  *   - resize       : aggiorna altezza iframe
  *   - tornaTabella : torna a tabella_stat3_display.php
  *
- * VERSIONE: 1.2 - 2026-10-24
+ * VERSIONE: 1.3 - 2026-12-12
+ *   - 1.3: Header Cache-Control: no-store, la pagina non viene
+ *          salvata dal browser (iframe sempre fresco, anche a scheda riattivata)
  *   - 1.2: asse Y auto-adattato al record massimo dell'anno (step arrotondato),
  *          calcolo robusto anche con valori stringa / null / mancanti
  */
+
+// Il browser non deve salvare questa pagina: e' mostrata in un iframe e deve
+// essere sempre fresca (anche quando Chrome riattiva la scheda o ripristina
+// le schede). Va inviata PRIMA di qualsiasi require o output.
+header('Cache-Control: no-store, max-age=0');
 
 ini_set('display_errors', 0);
 error_reporting(0);

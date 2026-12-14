@@ -19,7 +19,17 @@
  * Comunicazione con il padre (stat_display.php) via postMessage:
  *   - resize   : aggiorna altezza iframe quando il contenuto cambia
  *   - torna    : torna alla tabella stat2
+ *
+ * Versione: 1.1 - 12/12/2026
+ *   1.1 (12/12/2026) Header Cache-Control: no-store, la pagina non viene
+ *       salvata dal browser (iframe sempre fresco, anche a scheda riattivata).
+ *   1.0 versione precedente (senza numero).
  */
+
+// Il browser non deve salvare questa pagina: e' mostrata in un iframe e deve
+// essere sempre fresca (anche quando Chrome riattiva la scheda o ripristina
+// le schede). Va inviata PRIMA di qualsiasi require o output.
+header('Cache-Control: no-store, max-age=0');
 
 ini_set('display_errors', 0);
 error_reporting(0);

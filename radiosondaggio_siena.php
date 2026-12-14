@@ -1,13 +1,16 @@
 <?php
 /**
  * RADIOSONDAGGIO SIMULATO METEO SIMIGNANO - radiosondaggio_siena.php
- * Versione 1.2 - 2026-12-09
+ * Versione 1.3 - 2026-12-12
  * Storico:
  *   1.0  2026-12-05  Prima versione, copia di previsione_display_sempl.php 1.2: stesso header, menu, immagine e spinner;
  *                    l'iframe mostra il radiosondaggio simulato (https://test.meteosimignano.it/sondaggio.php), largo fino a 1200 px;
  *                    pulsanti "Previsione tecnica" e "Schermo intero"
  *   1.1  2026-12-05  Icona Info: apre la guida sondaggio.info.html
  *   1.2  2026-12-09  Pulsanti della stessa larghezza, come in previsione_display.php
+ *   1.3  2026-12-12  Il radiosondaggio si ricarica da solo: quando si torna sulla scheda (e col timer),
+ *                    se l'iframe e' stato caricato da almeno 30 minuti (aggiorna_dati_meteo.js 2.5,
+ *                    data-aggiorna-ogni="30")
  *
  * L'altezza dell'iframe si adatta da sola: la pagina interna la comunica con postMessage.
  */
@@ -332,6 +335,7 @@ $ENS_ORIGINE = 'https://test.meteosimignano.it';
             <div id="placeholder-ens" class="stat-table-placeholder">Caricamento radiosondaggio...</div>
             <iframe src="<?php echo htmlspecialchars($ENS_URL); ?>"
                     id="stat-iframe-ens"
+                    data-aggiorna-ogni="30"
                     width="100%"
                     frameborder="0"
                     scrolling="no"
@@ -360,6 +364,9 @@ $ENS_ORIGINE = 'https://test.meteosimignano.it';
 
     <!-- Aggiorna #main-image + #temp-label colorato -->
     <script src="aggiorna_galleria.js?v=<?php echo filemtime(__DIR__ . '/aggiorna_galleria.js'); ?>"></script>
+
+    <!-- Ricarica il radiosondaggio quando si torna sulla scheda, se caricato da almeno 30 minuti -->
+    <script src="aggiorna_dati_meteo.js?v=<?php echo filemtime(__DIR__ . '/aggiorna_dati_meteo.js'); ?>"></script>
 
     <!-- Altezza dell'iframe: la comunica la pagina interna (sondaggio.php).
          Si accettano solo messaggi che arrivano dal server di casa e dall'iframe di questa pagina. -->

@@ -2,7 +2,9 @@
 /**
  * ============================================================================
  * ISTOGRAMMA GIORNI CONSECUTIVI PER SOGLIA - grafico_stat2_isto_display.php
- * Versione: 1.1 - 2026-11-29
+ * Versione: 1.2 - 2026-12-12
+ *   - 1.2: Header Cache-Control: no-store, la pagina non viene
+ *          salvata dal browser (iframe sempre fresco, anche a scheda riattivata)
  *   - 1.1: barre a meta' spessore (istogramma piu' compresso)
  * ============================================================================
  * Per la soglia scelta nella tabella stat2 mostra quante serie di giorni
@@ -23,6 +25,11 @@
  *
  * Dati: getStat2IstoData() in api/api_tabella_stat_data.php
  */
+
+// Il browser non deve salvare questa pagina: e' mostrata in un iframe e deve
+// essere sempre fresca (anche quando Chrome riattiva la scheda o ripristina
+// le schede). Va inviata PRIMA di qualsiasi require o output.
+header('Cache-Control: no-store, max-age=0');
 
 ini_set('display_errors', 0);
 error_reporting(0);

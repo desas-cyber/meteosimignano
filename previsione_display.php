@@ -1,7 +1,7 @@
 <?php
 /**
  * PREVISIONE D'INSIEME METEO SIMIGNANO - previsione_display.php
- * Versione 1.9 - 2026-12-09
+ * Versione 1.10 - 2026-12-12
  * Storico:
  *   1.0  2026-10-24  Prima versione: header + immagine principale come stat_display.php, un solo blocco
  *                    con l'iframe di https://test.meteosimignano.it/previsione_ensemble.php largo fino a 1200 px;
@@ -16,6 +16,9 @@
  *   1.8  2026-12-05  Pulsante "Radiosondaggio" accanto a "Versione semplice" (porta a radiosondaggio_siena.php);
  *                    pulsanti che vanno a capo sul telefono
  *   1.9  2026-12-09  Ripristinato il pulsante "Mappe Italia"; pulsanti tutti della stessa larghezza (sul telefono due per riga)
+ *   1.10 2026-12-12  La previsione si ricarica da sola: quando si torna sulla scheda (e col timer),
+ *                    se l'iframe e' stato caricato da almeno 30 minuti (aggiorna_dati_meteo.js 2.5,
+ *                    data-aggiorna-ogni="30")
  *
  * Struttura analoga a stat_display.php (stesso header, menu, immagine principale e spinner),
  * senza le tabelle statistiche.
@@ -453,6 +456,7 @@ $ENS_ORIGINE = 'https://test.meteosimignano.it';
             <div id="placeholder-ens" class="stat-table-placeholder">Caricamento previsione...</div>
             <iframe src="<?php echo htmlspecialchars($ENS_URL); ?>"
                     id="stat-iframe-ens"
+                    data-aggiorna-ogni="30"
                     width="100%"
                     frameborder="0"
                     scrolling="no"
@@ -481,6 +485,9 @@ $ENS_ORIGINE = 'https://test.meteosimignano.it';
 
     <!-- Aggiorna #main-image + #temp-label colorato -->
     <script src="aggiorna_galleria.js?v=<?php echo filemtime(__DIR__ . '/aggiorna_galleria.js'); ?>"></script>
+
+    <!-- Ricarica la previsione quando si torna sulla scheda, se caricata da almeno 30 minuti -->
+    <script src="aggiorna_dati_meteo.js?v=<?php echo filemtime(__DIR__ . '/aggiorna_dati_meteo.js'); ?>"></script>
 
     <!-- Altezza dell'iframe: la comunica la pagina interna (previsione_ensemble.php 1.21 o successiva).
          Si accettano solo messaggi che arrivano dal server di casa e dall'iframe di questa pagina. -->

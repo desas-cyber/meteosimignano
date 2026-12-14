@@ -2,7 +2,9 @@
 /**
  * ============================================================================
  * GRAFICO SEQUENZE - grafico3_pluvio_display.php
- * Versione 4.3 - 02/10/2026
+ * Versione 4.4 - 12/12/2026
+ *   4.4 (12/12/2026) Header Cache-Control: no-store, la pagina non viene
+ *       salvata dal browser (iframe sempre fresco, anche a scheda riattivata).
  * ============================================================================
  * Terzo iframe di pluvio_stat_display.php: durata delle sequenze secche e
  * piovose, mese per mese, con la sequenza in corso evidenziata.
@@ -73,6 +75,11 @@
  * Comunicazione con la pagina contenitore via postMessage (action: resize).
  * iframeId: stat-iframe-pluvio3
  */
+
+// Il browser non deve salvare questa pagina: e' mostrata in un iframe e deve
+// essere sempre fresca (anche quando Chrome riattiva la scheda o ripristina
+// le schede). Va inviata PRIMA di qualsiasi require o output.
+header('Cache-Control: no-store, max-age=0');
 
 ini_set('display_errors', 0);
 error_reporting(0);
