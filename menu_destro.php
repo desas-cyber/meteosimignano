@@ -43,9 +43,9 @@
                 <div class="submenu-item has-sub">
                     <span class="submenu-item-label">Previsioni &#9658;</span>
                     <div class="sub-submenu">
-                        <a href="previsione_display.php" class="submenu-item" target="_blank">Tecniche: 48 h</a>
-                        <a href="previsione_display_sempl.php" class="submenu-item" target="_blank">Sempice: 96 h</a>
-                        <a href="radiosondaggio_siena.php" class="submenu-item" target="_blank">Radiosondaggio (sim)</a>
+                     <a href="previsione_display_sempl.php" class="submenu-item" target="_blank">4 giorni: 96 h</a>   
+                    <a href="previsione_display.php" class="submenu-item" target="_blank">Tecniche: 48 h</a>                        
+                    <a href="radiosondaggio_siena.php" class="submenu-item" target="_blank">Radiosondaggio (sim)</a>
                     </div>
                 </div>
 <?php if (!empty($menu_voce_admin)): ?>

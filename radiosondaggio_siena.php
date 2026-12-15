@@ -1,7 +1,7 @@
 <?php
 /**
  * RADIOSONDAGGIO SIMULATO METEO SIMIGNANO - radiosondaggio_siena.php
- * Versione 1.3 - 2026-12-12
+ * Versione 1.5 - 2026-12-16
  * Storico:
  *   1.0  2026-12-05  Prima versione, copia di previsione_display_sempl.php 1.2: stesso header, menu, immagine e spinner;
  *                    l'iframe mostra il radiosondaggio simulato (https://test.meteosimignano.it/sondaggio.php), largo fino a 1200 px;
@@ -11,6 +11,9 @@
  *   1.3  2026-12-12  Il radiosondaggio si ricarica da solo: quando si torna sulla scheda (e col timer),
  *                    se l'iframe e' stato caricato da almeno 30 minuti (aggiorna_dati_meteo.js 2.5,
  *                    data-aggiorna-ogni="30")
+ *   1.4  2026-12-12  Altezza dell'iframe: l'iframe si cerca per id a ogni messaggio (aggiorna_dati_meteo.js 2.6
+ *                    sostituisce il radiosondaggio con un iframe nuovo solo quando la versione nuova arriva davvero)
+ *   1.5  2026-12-16  Pulsante "Previsione tecnica" rinominato "48 ore tecnica"
  *
  * L'altezza dell'iframe si adatta da sola: la pagina interna la comunica con postMessage.
  */
@@ -327,7 +330,7 @@ $ENS_ORIGINE = 'https://test.meteosimignano.it';
         <div class="stat-section-header">
             <h2 class="stat-section-title">Radiosondaggio simulato</h2>
             <div class="pulsanti">
-                <a href="previsione_display.php" class="stat-section-cta">Previsione tecnica</a>
+                <a href="previsione_display.php" class="stat-section-cta">48 ore tecnica</a>
                 <a href="<?php echo htmlspecialchars($ENS_URL . '?torna=' . rawurlencode((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . strtok($_SERVER['REQUEST_URI'], '?'))); ?>" class="stat-section-cta">&#8599;&nbsp;Schermo intero</a>
             </div>
         </div>
@@ -373,8 +376,9 @@ $ENS_ORIGINE = 'https://test.meteosimignano.it';
     <script>
     (function () {
         var ORIGINE = <?php echo json_encode($ENS_ORIGINE); ?>;
-        var fr = document.getElementById('stat-iframe-ens');
         window.addEventListener('message', function (e) {
+            // cercato a ogni messaggio: aggiorna_dati_meteo.js puo' sostituire l'iframe con uno nuovo (stesso id)
+            var fr = document.getElementById('stat-iframe-ens');
             if (e.origin !== ORIGINE || !fr || e.source !== fr.contentWindow) return;
             var d = e.data;
             if (!d || d.action !== 'resize' || !d.height) return;
