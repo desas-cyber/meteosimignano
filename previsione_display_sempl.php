@@ -1,7 +1,7 @@
 <?php
 /**
  * PREVISIONE SEMPLICE METEO SIMIGNANO - previsione_display_sempl.php
- * Versione 1.3 - 2026-12-09
+ * Versione 1.4 - 2026-12-12
  * Storico:
  *   1.0  2026-10-26  Prima versione, copia di previsione_display.php 1.4: stesso header, menu, immagine e spinner;
  *                    l'iframe mostra la previsione semplice dei prossimi 4 giorni
@@ -10,6 +10,9 @@
  *   1.2  2026-10-27  "Schermo intero" passa ?torna= con l'indirizzo di questa pagina (funziona anche nel sito di prova)
  *   1.3  2026-12-09  Pulsanti come in previsione_display.php: aggiunti "Radiosondaggio" e "Mappe Italia", tutti della stessa
  *                    larghezza (sotto i 900 px due per riga)
+ *   1.4  2026-12-12  La previsione si ricarica da sola: quando si torna sulla scheda (e col timer),
+ *                    se l'iframe e' stato caricato da almeno 30 minuti (aggiorna_dati_meteo.js 2.5,
+ *                    data-aggiorna-ogni="30")
  *
  * L'altezza dell'iframe si adatta da sola: la pagina interna la comunica con postMessage.
  */
@@ -336,6 +339,7 @@ $ENS_ORIGINE = 'https://test.meteosimignano.it';
             <div id="placeholder-ens" class="stat-table-placeholder">Caricamento previsione...</div>
             <iframe src="<?php echo htmlspecialchars($ENS_URL); ?>"
                     id="stat-iframe-ens"
+                    data-aggiorna-ogni="30"
                     width="100%"
                     frameborder="0"
                     scrolling="no"
@@ -364,6 +368,9 @@ $ENS_ORIGINE = 'https://test.meteosimignano.it';
 
     <!-- Aggiorna #main-image + #temp-label colorato -->
     <script src="aggiorna_galleria.js?v=<?php echo filemtime(__DIR__ . '/aggiorna_galleria.js'); ?>"></script>
+
+    <!-- Ricarica la previsione quando si torna sulla scheda, se caricata da almeno 30 minuti -->
+    <script src="aggiorna_dati_meteo.js?v=<?php echo filemtime(__DIR__ . '/aggiorna_dati_meteo.js'); ?>"></script>
 
     <!-- Altezza dell'iframe: la comunica la pagina interna (previsione_ensemble.php 1.21 o successiva).
          Si accettano solo messaggi che arrivano dal server di casa e dall'iframe di questa pagina. -->

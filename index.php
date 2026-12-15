@@ -610,9 +610,10 @@ require_once __DIR__ . '/camera_config.php';
             background:#fff; z-index:1;">
             Caricamento dati meteo...
         </div>
-        <iframe src="tabella_home_display.php" 
+                <iframe src="tabella_home_display.php" 
                 id="tabella-meteo-iframe"
                 data-aggiorna="live"
+                data-torna-base
                 width="100%" 
                 height="200px" 
                 frameborder="0"
